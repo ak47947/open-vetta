@@ -125,8 +125,8 @@ describe("macOS 退出确认", () => {
 
 		expect(dialog.showMessageBox).toHaveBeenCalledWith({
 			type: "none",
-			title: "退出 Vetta？",
-			message: "退出 Vetta？",
+			title: "退出 Atrix？",
+			message: "退出 Atrix？",
 			detail: "已保存的对话会保留，正在运行的任务将停止。",
 			buttons: ["退出", "取消"],
 			defaultId: 0,
@@ -166,7 +166,7 @@ describe("macOS 退出确认", () => {
 		await requestQuit();
 		expect(dialog.showMessageBox).toHaveBeenCalledWith(
 			expect.objectContaining({
-				message: "Quit Vetta?",
+				message: "Quit Atrix?",
 				detail: "Saved conversations will be here when you return. Running tasks will stop.",
 				buttons: ["Quit", "Cancel"],
 			}),

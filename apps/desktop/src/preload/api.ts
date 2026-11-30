@@ -1,3 +1,4 @@
+import type { BrowserCaptureApi } from "../shared/browser-capture.js";
 import type { DesktopMarkdownApi } from "../shared/markdown-ipc.js";
 import type { MessageAnnotationsApi } from "../shared/message-annotations.js";
 import type { DesktopAbilitiesApi } from "./api-types/abilities.js";
@@ -41,7 +42,6 @@ import type {
 	DesktopTrayApi,
 	DesktopWindowApi,
 } from "./api-types/system.js";
-import type { DesktopTelemetryApi } from "./api-types/telemetry.js";
 import type { DesktopTerminalApi } from "./api-types/terminal.js";
 import type { DesktopThemeApi } from "./api-types/theme.js";
 import type { DesktopThemesApi } from "./api-types/themes.js";
@@ -79,7 +79,6 @@ export type * from "./api-types/skills.js";
 export type * from "./api-types/speech-input.js";
 export type * from "./api-types/ssh.js";
 export type * from "./api-types/system.js";
-export type * from "./api-types/telemetry.js";
 export type * from "./api-types/terminal.js";
 export type * from "./api-types/theme.js";
 export type * from "./api-types/themes.js";
@@ -93,6 +92,7 @@ export interface DesktopHostAccessApi {
 }
 
 export interface DesktopApi {
+	browserCapture: BrowserCaptureApi;
 	markdown: DesktopMarkdownApi;
 	messageAnnotations: MessageAnnotationsApi;
 	hostAccess: DesktopHostAccessApi;
@@ -106,7 +106,6 @@ export interface DesktopApi {
 	dialog: DesktopDialogApi;
 	theme: DesktopThemeApi;
 	themes: DesktopThemesApi;
-	telemetry: DesktopTelemetryApi;
 	i18n: DesktopI18nApi;
 	uiZoom: DesktopUiZoomApi;
 	appIcon: DesktopAppIconApi;

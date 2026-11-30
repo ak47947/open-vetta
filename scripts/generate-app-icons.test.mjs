@@ -4,11 +4,16 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { inflateSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { APP_ICON_DEFAULT, APP_ICON_IDS } from "../apps/desktop/src/shared/app-icon.ts";
+import { APP_ICON_DEFAULT, APP_ICON_GROUPS, APP_ICON_IDS } from "../apps/desktop/src/shared/app-icon.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+// 上游自带的黑底动物头像不由 Atrix 母版生成（ermine 是母版的白底款，仍由脚本导出），
+// 因此只校验它们资源齐全、各款不同，不参与从母版重新导出的逐字节比对。
+const mascotIconIds =
+	APP_ICON_GROUPS.find((group) => group.id === "animals")?.icons.filter((id) => id !== "ermine") ?? [];
 const desktopVariants = APP_ICON_IDS.filter((id) => id !== APP_ICON_DEFAULT);
+const generatedVariants = desktopVariants.filter((id) => !mascotIconIds.includes(id));
 const desktopBuildIcons = "apps/desktop/build/app-icons";
 const desktopPreviews = "apps/desktop/src/renderer/domains/settings/assets/app-icons";
 
@@ -131,9 +136,9 @@ function checkOutputs(directory) {
 	expect(offset).toBe(icns.length);
 }
 
-function checkDesktopVariants(directory) {
+function checkDesktopVariants(directory, ids = desktopVariants) {
 	const previews = new Set();
-	for (const id of desktopVariants) {
+	for (const id of ids) {
 		const preview = readFileSync(join(directory, desktopPreviews, `${id}.png`));
 		const square = readFileSync(join(directory, desktopBuildIcons, `${id}.png`));
 		expect(preview.equals(square), `${id} preview matches the packaged artwork`).toBe(true);
@@ -144,7 +149,7 @@ function checkDesktopVariants(directory) {
 			expect(pngInfo(readFileSync(path)), path).toEqual({ width: size, height: size, colorType: 6 });
 		}
 	}
-	expect(previews.size).toBe(desktopVariants.length);
+	expect(previews.size).toBe(ids.length);
 }
 
 describe("application icon assets", () => {
@@ -215,12 +220,12 @@ describe("application icon assets", () => {
 				expect(result.error).toBeUndefined();
 				expect(result.status, result.stderr).toBe(0);
 				checkOutputs(destination);
-				checkDesktopVariants(destination);
+				checkDesktopVariants(destination, generatedVariants);
 				// The shipped application and generated outputs must use the same master.
 				expect(readFileSync(join(destination, "apps/desktop/build/icon.png"))).toEqual(
 					readFileSync(join(root, "apps/desktop/build/icon.png")),
 				);
-				for (const id of desktopVariants) {
+				for (const id of generatedVariants) {
 					for (const path of [
 						`${desktopPreviews}/${id}.png`,
 						`${desktopBuildIcons}/${id}.png`,

@@ -16,7 +16,7 @@ bun scripts/quality/run-vitest.mjs --run scripts/generate-app-icons.test.mjs
 生成范围：
 
 - Desktop：`build/icon.png`、`icon-dock.png`、`icon.ico`、`icon.icns` 与 Renderer 的 `public/icon.png`。macOS 版本含透明外边距和圆角，Windows ICO 覆盖 16–256 像素，ICNS 覆盖 16–1024 像素。
-- Desktop 可选图标：16 款配色和主题图标。每款导出 `build/app-icons/` 下的 512 像素方图、1024 像素 macOS Dock 图和 512 像素 Windows/Linux 圆角图。设置页使用同一份方图作为缩略图。配色和主题徽记在生成脚本中维护。
+- Desktop 可选图标：16 款配色和主题图标。每款导出 `build/app-icons/` 下的 512 像素方图、1024 像素 macOS Dock 图和 512 像素 Windows/Linux 圆角图。设置页使用同一份方图作为缩略图。配色和主题徽记在生成脚本中维护。设置页「动物」分组里的 8 款黑底动物头像沿用上游资源，不在母版导出范围内，脚本只校验其尺寸与缩略图一致。
 - iOS：1024 像素、无透明通道、无预裁圆角的 `AppIcon.png`，由系统施加遮罩。
 - Android：五档密度的普通、圆形及自适应图标；前景与底色分离，标志位于安全区域；通知和快捷设置图标使用同一标志的白色透明版本。
 - 文档站：`public/images/atrix-app-icon.png` 与 `public/favicon.png`。

@@ -8,6 +8,7 @@ import { registerActionApprovalIpc } from "./action-approval.js";
 import { registerAgentTeamsIpc } from "./agent-teams.js";
 import { registerAppMonitorIpc } from "./app-monitor.js";
 import { registerAppshotIpc } from "./appshot.js";
+import { registerBrowserCaptureIpc } from "./browser-capture.js";
 import { registerClipboardIpc } from "./clipboard.js";
 import { registerConversationTagsIpc } from "./conversation-tags.js";
 import { registerDebugIpc } from "./debug.js";
@@ -37,6 +38,7 @@ import { registerSessionIpc } from "./session.js";
 import { registerSessionPinsIpc } from "./session-pins.js";
 import { registerSettingsIpc } from "./settings.js";
 import { registerSkillsIpc } from "./skills.js";
+import { registerSpacesIpc } from "./spaces.js";
 import { registerSpeechInputIpc } from "./speech-input.js";
 import { registerSshIpc } from "./ssh.js";
 import { registerTerminalIpc } from "./terminal.js";
@@ -45,6 +47,7 @@ import { registerUpdaterIpc } from "./updater.js";
 import { registerWebhookIpc } from "./webhook.js";
 
 interface IpcTeardown {
+	teardownBrowserCapture: () => void;
 	teardownMessageAnnotations: () => void;
 	teardownAbilities: () => void;
 	teardownMarkdown: () => void;
@@ -68,6 +71,7 @@ interface IpcTeardown {
 	teardownProjectExport: () => void;
 	teardownProjectClone: () => void;
 	teardownProjects: () => void;
+	teardownSpaces: () => void;
 	teardownSsh: () => void;
 	teardownWebhook: () => void;
 	teardownRuntimes: () => void;
@@ -97,6 +101,7 @@ export function registerAllIpc(
 	},
 ): IpcTeardown {
 	return {
+		teardownBrowserCapture: registerBrowserCaptureIpc(webContents),
 		teardownMessageAnnotations: registerMessageAnnotationsIpc(webContents, getMessageAnnotationService()),
 		teardownAbilities: registerAbilitiesIpc(),
 		teardownMarkdown: registerMarkdownIpc(webContents),
@@ -120,6 +125,7 @@ export function registerAllIpc(
 		teardownProjectExport: registerProjectExportIpc(),
 		teardownProjectClone: registerProjectCloneIpc(),
 		teardownProjects: registerProjectsIpc(),
+		teardownSpaces: registerSpacesIpc(),
 		teardownSsh: registerSshIpc(),
 		teardownWebhook: registerWebhookIpc(),
 		teardownRuntimes: registerRuntimesIpc(),
@@ -142,6 +148,7 @@ export function registerAllIpc(
 }
 
 export function teardownAllIpc(teardown: IpcTeardown): void {
+	teardown.teardownBrowserCapture();
 	teardown.teardownMessageAnnotations();
 	teardown.teardownAbilities();
 	teardown.teardownMarkdown();
@@ -165,6 +172,7 @@ export function teardownAllIpc(teardown: IpcTeardown): void {
 	teardown.teardownProjectExport();
 	teardown.teardownProjectClone();
 	teardown.teardownProjects();
+	teardown.teardownSpaces();
 	teardown.teardownSsh();
 	teardown.teardownWebhook();
 	teardown.teardownRuntimes();

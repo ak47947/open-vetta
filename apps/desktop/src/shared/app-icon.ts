@@ -1,30 +1,40 @@
 // 应用图标（设置 → 外观 → 应用图标）。主进程持久化并应用，renderer 只读写同一个 id。
 
 /**
- * 出厂图标和各款可选图标使用 Atrix 标志。可选图标资源位于 build/app-icons/。
- * 雪白款继续使用历史 id `ermine`，兼容已保存的选择。
+ * 可选图标，按风格分组（设置页 popover 里一组一个页签）：
+ * - classic：default 是出厂图标，red / black / light 是它的红、黑、浅色底版，
+ *   dark 是深色底的小圆脸，binary 是二进制背景版；
+ * - animals：ermine 是 Atrix 母版的白底款，router … translator 是上游的黑底毛绒动物头像（柯基、猫头鹰、狐狸等）；
+ * - pixel：Atrix 母版的场景主题图标。
+ * 图片在 build/app-icons/<id>.png。
  */
-export const APP_ICON_IDS = [
-	"default",
-	"red",
-	"black",
-	"light",
-	"dark",
-	"binary",
-	"ermine",
-	"coding",
-	"design",
-	"work",
-	"study",
-	"read",
-	"game",
-	"sport",
-	"cook",
-	"travel",
-	"sleep",
+export const APP_ICON_GROUPS = [
+	{ id: "classic", icons: ["default", "red", "black", "light", "dark", "binary"] },
+	{
+		id: "animals",
+		icons: [
+			"ermine",
+			"router",
+			"researcher",
+			"architect",
+			"executor",
+			"auditor",
+			"optimizer",
+			"synthesizer",
+			"translator",
+		],
+	},
+	{
+		id: "pixel",
+		icons: ["coding", "design", "work", "study", "read", "game", "sport", "cook", "travel", "sleep"],
+	},
 ] as const;
 
-export type AppIconId = (typeof APP_ICON_IDS)[number];
+export type AppIconGroupId = (typeof APP_ICON_GROUPS)[number]["id"];
+
+export type AppIconId = (typeof APP_ICON_GROUPS)[number]["icons"][number];
+
+export const APP_ICON_IDS: readonly AppIconId[] = APP_ICON_GROUPS.flatMap((group) => group.icons);
 
 export const APP_ICON_DEFAULT: AppIconId = "default";
 
