@@ -12,46 +12,48 @@ import {
 } from "./verify-linux-packages.mjs";
 
 const paths = [
-	"/opt/Vetta/Vetta",
-	"/opt/Vetta/resources/package-type",
+	"/opt/Atrix/Atrix",
+	"/opt/Atrix/resources/package-type",
 	"/usr/share/applications/vetta.desktop",
-	"/usr/share/icons/hicolor/512x512/apps/vetta.png",
+	"/usr/share/icons/hicolor/512x512/apps/Atrix.png",
+	"/usr/share/mime/packages/Atrix.xml",
 ];
+const expectedVersion = "1.2.3";
+const deb = { name: "vetta", version: expectedVersion, arch: "amd64", paths };
+const rpm = { name: "vetta", version: expectedVersion, arch: "x86_64", paths };
 
 test("Linux package inspection accepts matching Debian and RPM packages", () => {
-	assert.doesNotThrow(() =>
-		verifyLinuxPackageInspection({
-			expectedVersion: "1.2.3",
-			deb: { name: "vetta", version: "1.2.3", arch: "amd64", paths },
-			rpm: { name: "vetta", version: "1.2.3", arch: "x86_64", paths },
-		}),
+	assert.doesNotThrow(() => verifyLinuxPackageInspection({ expectedVersion, deb, rpm }));
+});
+
+test("Linux package inspection rejects a wrong Debian version", () => {
+	assert.throws(
+		() => verifyLinuxPackageInspection({ expectedVersion, deb: { ...deb, version: "1.2.2" }, rpm }),
+		/Debian version 1\.2\.2 does not match 1\.2\.3/,
 	);
 });
 
-test("Linux package inspection rejects wrong identities and incomplete payloads", () => {
-	assert.throws(
-		() =>
-			verifyLinuxPackageInspection({
-				expectedVersion: "1.2.3",
-				deb: { name: "vetta", version: "1.2.2", arch: "amd64", paths },
-				rpm: { name: "vetta", version: "1.2.3", arch: "x86_64", paths },
-			}),
-		/Debian version 1\.2\.2 does not match 1\.2\.3/,
-	);
-	assert.throws(
-		() =>
-			verifyLinuxPackageInspection({
-				expectedVersion: "1.2.3",
-				deb: { name: "vetta", version: "1.2.3", arch: "amd64", paths },
-				rpm: { name: "vetta", version: "1.2.3", arch: "x86_64", paths: paths.slice(1) },
-			}),
-		/RPM package is missing \/opt\/Vetta\/Vetta/,
-	);
+test("Linux package inspection rejects a Debian package without its MIME definition", () => {
+	const mimePath = "/usr/share/mime/packages/Atrix.xml";
+	const incompleteDeb = { ...deb, paths: paths.filter((path) => path !== mimePath) };
+	assert.throws(() => verifyLinuxPackageInspection({ expectedVersion, deb: incompleteDeb, rpm }), {
+		message: `[verify-linux-packages] Debian package is missing ${mimePath}`,
+	});
 });
+
+for (const [requiredName, wrongCase, expectedError] of [
+	["vetta.desktop", "Atrix.desktop", /RPM package is missing \/usr\/share\/applications\/vetta\.desktop/],
+	["Atrix.png", "vetta.png", /RPM package has no Atrix hicolor icon/],
+]) {
+	test(`Linux package inspection rejects an RPM with ${wrongCase} instead of ${requiredName}`, () => {
+		const renamedRpm = { ...rpm, paths: paths.map((path) => path.replace(requiredName, wrongCase)) };
+		assert.throws(() => verifyLinuxPackageInspection({ expectedVersion, deb, rpm: renamedRpm }), expectedError);
+	});
+}
 
 test("package command output parsers normalize Debian and RPM metadata", () => {
 	assert.deepEqual(
-		parseDebFields("Package: vetta\nVersion: 1.2.3\nArchitecture: amd64\nDescription: Vetta\n"),
+		parseDebFields("Package: vetta\nVersion: 1.2.3\nArchitecture: amd64\nDescription: Atrix\n"),
 		{ name: "vetta", version: "1.2.3", arch: "amd64" },
 	);
 	assert.deepEqual(parseRpmFields("vetta\n1.2.3\nx86_64\n"), {
@@ -61,10 +63,10 @@ test("package command output parsers normalize Debian and RPM metadata", () => {
 	});
 	assert.deepEqual(
 		parseDebContents(
-			"-rwxr-xr-x root/root 123 2026-01-01 00:00 ./opt/Vetta/Vetta\n" +
-				"lrwxrwxrwx root/root 0 2026-01-01 00:00 ./usr/bin/vetta -> /opt/Vetta/Vetta\n",
+			"-rwxr-xr-x root/root 123 2026-01-01 00:00 ./opt/Atrix/Atrix\n" +
+				"lrwxrwxrwx root/root 0 2026-01-01 00:00 ./usr/bin/Atrix -> /opt/Atrix/Atrix\n",
 		),
-		["/opt/Vetta/Vetta", "/usr/bin/vetta"],
+		["/opt/Atrix/Atrix", "/usr/bin/Atrix"],
 	);
 });
 

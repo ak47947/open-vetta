@@ -8,12 +8,16 @@ import { APP_ICON_DEFAULT, APP_ICON_GROUPS, APP_ICON_IDS } from "../apps/desktop
 
 const root = resolve(import.meta.dirname, "..");
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-// 上游自带的黑底动物头像不由 Atrix 母版生成（ermine 是母版的白底款，仍由脚本导出），
-// 因此只校验它们资源齐全、各款不同，不参与从母版重新导出的逐字节比对。
-const mascotIconIds =
-	APP_ICON_GROUPS.find((group) => group.id === "animals")?.icons.filter((id) => id !== "ermine") ?? [];
+// 上游自带的黑底动物头像与毛绒吉祥物（penguin、rabbit）不由 Atrix 母版生成
+// （ermine 是母版的白底款，仍由脚本导出），因此只校验它们资源齐全、各款不同，
+// 不参与从母版重新导出的逐字节比对。
+const upstreamArtworkIds = new Set([
+	"penguin",
+	"rabbit",
+	...(APP_ICON_GROUPS.find((group) => group.id === "animals")?.icons.filter((id) => id !== "ermine") ?? []),
+]);
 const desktopVariants = APP_ICON_IDS.filter((id) => id !== APP_ICON_DEFAULT);
-const generatedVariants = desktopVariants.filter((id) => !mascotIconIds.includes(id));
+const generatedVariants = desktopVariants.filter((id) => !upstreamArtworkIds.has(id));
 const desktopBuildIcons = "apps/desktop/build/app-icons";
 const desktopPreviews = "apps/desktop/src/renderer/domains/settings/assets/app-icons";
 

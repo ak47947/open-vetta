@@ -72,6 +72,12 @@ let desktopVariants = [
     DesktopIconVariant("cook", 0xF8DCCF, badge: (.cook, 0xAA4D3E)),
     DesktopIconVariant("travel", 0xD2EDF1, badge: (.travel, 0x21697D)),
     DesktopIconVariant("sleep", 0xCBD2ED, badge: (.sleep, 0x414581)),
+    // 上游这批 logo 方案本身是 Vetta 标志，改用 Atrix 母版配色款。
+    DesktopIconVariant("droplet", 0x3566F5),
+    DesktopIconVariant("mini", 0xF1F4FA),
+    DesktopIconVariant("strap", 0x6A5CF0),
+    DesktopIconVariant("prompt", 0x1E2A4A),
+    DesktopIconVariant("block", 0x2F6BF0),
 ]
 
 func drawBadge(_ motif: IconMotif, tint: CGColor, in tile: CGRect, context: CGContext) {

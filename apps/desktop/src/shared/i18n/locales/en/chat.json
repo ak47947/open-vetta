@@ -79,7 +79,10 @@
 			"durationHour": "{{hr}}h {{min}}m",
 			"empty": "No background tasks",
 			"clearFinished": "Clear finished ({{count}})",
-			"stop": "Stop"
+			"stop": "Stop",
+			"statusExited": "Exited",
+			"detachedBadge": "Detached",
+			"detachedHint": "Processes still running after their command finished (process group {{processGroupId}}). They keep running when Atrix quits; come back to this conversation to stop them."
 		},
 		"mcpTasks": {
 			"statusWorking": "Working",
@@ -524,12 +527,13 @@
 		"releaseToRef": "Release to reference file"
 	},
 	"editDiff": {
-		"anchor": {
-			"badge": "Anchor edit",
+		"block": {
+			"badge": "Block edit",
 			"delete": "Delete",
 			"insertAfter": "Insert after",
 			"replace": "Replace line",
-			"replaceRange": "Replace range"
+			"replaceRange": "Replace range",
+			"unknownTarget": "No target"
 		},
 		"netChangeLabel": "Net {{net}}",
 		"newTextEmpty": "Empty replacement text",
@@ -556,16 +560,14 @@
 		"noResults": "No pages matched",
 		"noTitle": "(untitled)"
 	},
-	"guideBadgeSwiper": {
-		"dismissTooltip": "Don't show again",
-		"petFeatureText": "New desktop pet feature — click to enable in settings"
-	},
 	"imagePreview": {
 		"altText": "Loaded image",
 		"imageLabel": "Image",
 		"originalLabel": "Original",
 		"processedLabel": "Model input",
-		"showInFolderButton": "Show original in file manager"
+		"showInFolderButton": "Show original in file manager",
+		"showInFinderButton": "Show original in Finder",
+		"showInExplorerButton": "Show original in File Explorer"
 	},
 	"inputActionBar": {
 		"chip": {
@@ -924,12 +926,6 @@
 		"defaultContext": "General conversation",
 		"teamNewWorkspaceContext": "New workspace",
 		"projectContext": "Project · {{name}}",
-		"mascot": {
-			"menuTrigger": "Mascot settings",
-			"hideMascot": "Hide mascot",
-			"showMascot": "Show mascot",
-			"playOnce": "Play the current mascot animation once"
-		},
 		"mario": {
 			"hit": "Bump out the mushroom",
 			"reset": "Put the mushroom back"
@@ -945,7 +941,9 @@
 			"creating": "Creating…",
 			"preparing": "Preparing project",
 			"triggerTitle": "Choose the project for this session",
-			"createFailedTitle": "Failed to create project"
+			"createFailedTitle": "Failed to create project",
+			"close": "Close",
+			"description": "Pick the project folder this session works in. If it isn't listed, create a new project or open a folder from your computer."
 		},
 		"agentSelector": {
 			"clear": "No agent",
@@ -961,7 +959,8 @@
 			"groupAgents": "Agents",
 			"pick": "Switch agent",
 			"pickTitle": "Pick a team or a single agent for this task",
-			"switchTitle": "Switch the team or agent for this session"
+			"switchTitle": "Switch the team or agent for this session",
+			"close": "Close"
 		}
 	},
 	"planMode": {
@@ -1123,7 +1122,16 @@
 			"plugin": "Plugin",
 			"market": "Market"
 		},
-		"connectorsSection": "Connected"
+		"connectorsSection": "Connected",
+		"mcp": {
+			"section": "MCP",
+			"projectTag": "Project",
+			"citeServer": "Let the agent use this MCP",
+			"backHint": "Esc to go back",
+			"loading": "Loading tools…",
+			"loadFailed": "Couldn't load tools: {{message}}",
+			"noTools": "This MCP has no tools"
+		}
 	},
 	"suggestionBubbles": {
 		"sendTooltip": "Click to send this suggestion"
@@ -1206,11 +1214,6 @@
 		"originalLocation": "Original: {{path}}"
 	},
 	"browserCapture": {
-		"unsentDraft": "Unsent draft",
-		"restoreWhenEmpty": "Send or clear your current input to restore the full draft.",
-		"restoreDraft": "Restore full draft",
-		"restoreScreenshots": "Add screenshots and notes to current input",
-		"discardDraft": "Discard unsent draft",
 		"save": "Save annotation",
 		"select": "Select and capture",
 		"restartRequired": "Screenshot support is not loaded. Fully restart the desktop app and try again. In development, restart Electron; refreshing the page does not update the screenshot bridge.",

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { WINDOWS_LEGACY_PRODUCT_NAMES, WINDOWS_PRODUCT_NAME } from "./windows-packaging-contract.mjs";
 
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
 // builder-util Arch enum: ia32=0, x64=1, arm64=3.
@@ -42,10 +43,14 @@ export async function createWindowsVersionLayout(appOutDir, version, launcherPat
 	const versionDir = join(versionsDir, version);
 	await mkdir(versionDir, { recursive: true });
 
-	const targetExeName = entries.includes("Atrix.exe") ? "Atrix.exe" : entries.includes("Vetta.exe") ? "Vetta.exe" : "Atrix.exe";
+	const executableName = `${WINDOWS_PRODUCT_NAME}.exe`;
+	const targetExeName =
+		[executableName, ...WINDOWS_LEGACY_PRODUCT_NAMES.map((name) => `${name}.exe`)].find((name) =>
+			entries.includes(name),
+		) ?? executableName;
 
 	for (const entry of entries) {
-		if (entry === "versions" || entry === "VettaLauncher.exe" || entry === "AtrixLauncher.exe") continue;
+		if (entry === "versions" || entry === `${WINDOWS_PRODUCT_NAME}Launcher.exe` || entry === "VettaLauncher.exe") continue;
 		await renameWithRetry(join(appOutDir, entry), join(versionDir, entry));
 	}
 	await renameWithRetry(launcherPath, join(appOutDir, targetExeName));
@@ -78,14 +83,36 @@ export function buildWindowsLauncher({ arch, outputPath, sourceDir }) {
 	});
 }
 
+// electron-builder writes the icon and version info into <appOutDir>/<product>.exe after
+// afterPack, which by then is the launcher. The real Electron executable has to be
+// branded here or it ships as "Electron" with the Electron icon. Run this after the
+// move: the edit cache is keyed by path, so sharing the root path would let the
+// launcher be replaced by the cached Electron executable.
+export async function brandVersionedExecutable(context, version) {
+	const { packager } = context;
+	await packager.signAndEditResources(
+		join(context.appOutDir, "versions", version, `${WINDOWS_PRODUCT_NAME}.exe`),
+		context.arch,
+		context.outDir,
+		WINDOWS_PRODUCT_NAME,
+		packager.platformSpecificBuildOptions.requestedExecutionLevel,
+	);
+}
+
+export async function applyWindowsVersionLayout(context, launcherPath) {
+	const version = validateLayoutVersion(context.packager.appInfo.version);
+	await createWindowsVersionLayout(context.appOutDir, version, launcherPath);
+	await brandVersionedExecutable(context, version);
+	return version;
+}
+
 export default async function windowsVersionLayout(context) {
 	if (context.electronPlatformName !== "win32") return;
-	const version = validateLayoutVersion(context.packager.appInfo.version);
 	const arch = ELECTRON_ARCH_BY_BUILDER_ARCH[context.arch];
 	if (!arch) throw new Error(`[windows-version-layout] unsupported builder architecture: ${context.arch}`);
-	const launcherPath = join(context.appOutDir, "VettaLauncher.exe");
+	const launcherPath = join(context.appOutDir, `${WINDOWS_PRODUCT_NAME}Launcher.exe`);
 	const sourceDir = join(import.meta.dirname, "..", "native", "windows-launcher");
 	buildWindowsLauncher({ arch, outputPath: launcherPath, sourceDir });
-	await createWindowsVersionLayout(context.appOutDir, version, launcherPath);
+	const version = await applyWindowsVersionLayout(context, launcherPath);
 	console.log(`[windows-version-layout] staged version ${version} (${arch})`);
 }

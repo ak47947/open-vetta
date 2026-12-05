@@ -6,6 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { ConnectorGrid } from "./ConnectorGrid";
 import { FadingScrollArea } from "./FadingScrollArea";
+import { McpReferenceList } from "./McpReferenceList";
 import { SkillList } from "./SkillList";
 import { PANEL_REVEAL_ROWS, PANEL_REVEAL_TRANSITION } from "./constants";
 import type { CommandPanelProps } from "./types";
@@ -50,8 +51,11 @@ export function CommandPanelView({
 	onHoverItem,
 	onSelectItem,
 	onSelectConnector,
+	mcp,
 }: CommandPanelProps): JSX.Element {
 	const filtering = filter.length > 0;
+	const mcpRowCount = mcp?.kind === "list" ? mcp.servers.length : 0;
+	const skillIndexOffset = (operation ? 1 : 0) + mcpRowCount;
 	// 恰好 3 个时平铺也放得下；多于 3 个才把第 3 个起折进「更多」。
 	const hasOverflow = actions.length > NARROW_INLINE_ACTIONS + 1;
 	const overflowActions = hasOverflow ? actions.slice(NARROW_INLINE_ACTIONS) : [];
@@ -84,8 +88,8 @@ export function CommandPanelView({
 						// bottom 压过 100% 那 1px：底下正对着卡片的上描边（展开态置成透明，见
 						// InputBarView），那 1px 不被盖住时会在接缝上留一条贯穿全宽的细线，
 						// 两块面看着是被切开的。命令区自己的底边无描边，压下去正好补平。
-						// 不写描边色：缺省吃 base 层的 `* { border-border }`，聚焦态由 className
-						// 传 `border-primary/20` 覆盖，和输入卡片一起亮，否则接缝上下两截颜色不一样。
+						// 描边色由 className 传入，须与输入卡片（MessageInputSurface）的静态/聚焦色一致，
+						// 否则接缝上下两截深浅不同，看起来像描边粗细不一样。
 						"absolute -inset-x-[var(--hairline,1px)] bottom-[calc(100%-var(--hairline,1px))] z-10 overflow-hidden rounded-t-[20px] border border-b-0 bg-input-bar-bg transition-[border-color] duration-200",
 						className,
 					]
@@ -95,7 +99,10 @@ export function CommandPanelView({
 					<ThemeSurface slot="chat.slashPanel" />
 					<div className="relative z-10 flex flex-col" style={{ maxHeight: MAX_HEIGHT }}>
 						<FadingScrollArea className="pt-2" suspended={!revealed}>
-							{operation ? (
+							{mcp?.kind === "server" ? (
+								<McpReferenceList model={mcp} activeIndex={activeIndex} onHover={onHoverItem} />
+							) : null}
+							{mcp?.kind !== "server" && operation ? (
 								<button
 									type="button"
 									data-index="0"
@@ -130,8 +137,8 @@ export function CommandPanelView({
 									</span>
 								</button>
 							) : null}
-							{/* 过滤态隐藏宫格：此时用户在找 skill，键盘导航也只走列表 */}
-							{!filtering && (
+							{/* 过滤态隐藏宫格：此时用户在找 skill，键盘导航也只走列表。打开 MCP 引用后由下面的列表取代宫格。 */}
+							{!filtering && !mcp && (
 								<ConnectorGrid
 									items={connectors}
 									columns={connectorColumns}
@@ -139,15 +146,18 @@ export function CommandPanelView({
 									onSelect={onSelectConnector}
 								/>
 							)}
-							{items.length > 0 || !operation ? <SkillList
+							{mcp?.kind === "list" ? (
+								<McpReferenceList model={mcp} activeIndex={activeIndex} onHover={onHoverItem} />
+							) : null}
+							{mcp?.kind !== "server" && (items.length > 0 || (!operation && mcpRowCount === 0)) ? <SkillList
 								items={items}
-								activeIndex={operation ? activeIndex - 1 : activeIndex}
-								indexOffset={operation ? 1 : 0}
+								activeIndex={activeIndex - skillIndexOffset}
+								indexOffset={skillIndexOffset}
 								labels={labels}
 								filtering={filtering}
 								limit={revealed ? undefined : PANEL_REVEAL_ROWS}
 								resolveIcon={resolveIcon}
-								onHover={(index) => onHoverItem(index + (operation ? 1 : 0))}
+								onHover={(index) => onHoverItem(index + skillIndexOffset)}
 								onSelect={onSelectItem}
 							/> : null}
 						</FadingScrollArea>

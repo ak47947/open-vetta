@@ -12,11 +12,13 @@ import {
 	type DesktopNotificationPreferences,
 	normalizeNotificationPreferences,
 } from "../../shared/notification-preferences.js";
+import type { DesktopSessionAssistancePreferences } from "../../shared/session-assistance-preferences.js";
 import { normalizeShortcutsConfig, type ShortcutsConfig } from "../../shared/shortcuts.js";
 import { normalizeUiZoomFactor } from "../../shared/ui-zoom.js";
-import { isAgentMode } from "../agent-modes/index.js";
+import { DEFAULT_AGENT_MODE, isAgentMode } from "../agent-modes/index.js";
 import { DEFAULT_PROXY_CONFIG, type DesktopProxyConfig, normalizeProxyConfig } from "../proxy/proxy-settings.js";
 import { DESKTOP_CONFIG_SCHEMA_VERSION, migrateDesktopConfig } from "./desktop/migrate-config.js";
+import { mergeSessionAssistancePreferences } from "./session-assistance-preferences.js";
 
 export interface ProjectEntry {
 	path: string;
@@ -62,9 +64,15 @@ export interface DesktopConfig {
 	/** 新建会话的默认工作模式（合法值来自 main/agent-modes 模式注册表，ADR-0071）。会话创建时固化进会话，改这里只影响之后新建的会话。 */
 	defaultAgentMode?: string;
 	experimental?: ExperimentalConfig;
+	/**
+	 * 斜杠面板里列出 MCP 服务与工具供引用（设置 → Agent配置 → 在输入框中引用 MCP）。缺省关。
+	 * 不放进 experimental：那一组由 agent-settings-service 按 capability 键整体改写。
+	 */
+	inputMcpReferences?: boolean;
 	/** 应用代理（设置 → 通用设置 → 网络代理）。缺省不启用。 */
 	proxy?: DesktopProxyConfig;
 	imageGeneration?: ImageGenerationConfig;
+	sessionAssistance?: DesktopSessionAssistancePreferences;
 	knowledgeBase?: KnowledgeBaseConfig;
 	shortcuts?: ShortcutsConfig;
 	appshot?: AppshotConfig;
@@ -168,7 +176,7 @@ const DEFAULT_CONFIG: DesktopConfig = {
 	archivedProjects: [],
 	workspacePath: join(getVettaHomePath(), "workspace"),
 	defaultExecutionMode: "full-access",
-	defaultAgentMode: "work",
+	defaultAgentMode: DEFAULT_AGENT_MODE,
 	debugMode: false,
 	notificationsEnabled: true,
 	notificationPreferences: DEFAULT_NOTIFICATION_PREFERENCES,
@@ -198,8 +206,8 @@ export function normalizeExecutionMode(value: unknown): "sandbox" | "full-access
 }
 
 export function normalizeAgentMode(value: unknown): string {
-	// 合法模式由 main/agent-modes 的 modes/*.md 注册表定义（ADR-0071）；无效值回落 work。
-	return isAgentMode(value) ? value : "work";
+	// 合法模式由 main/agent-modes 的 modes/*.md 注册表定义（ADR-0071）；无效值回落出厂默认。
+	return isAgentMode(value) ? value : DEFAULT_AGENT_MODE;
 }
 
 const KB_POLL_INTERVALS = [3, 5, 10, 30];
@@ -337,8 +345,10 @@ function parseDesktopConfig(parsed: Record<string, unknown>): DesktopConfig {
 		uiZoomFactor: typeof parsed.uiZoomFactor === "number" ? normalizeUiZoomFactor(parsed.uiZoomFactor) : undefined,
 		appIconId: isAppIconId(parsed.appIconId) ? parsed.appIconId : undefined,
 		experimental: normalizeExperimental(parsed.experimental),
+		inputMcpReferences: parsed.inputMcpReferences === true,
 		proxy: normalizeProxyConfig(parsed.proxy),
 		imageGeneration: normalizeImageGeneration(parsed.imageGeneration),
+		sessionAssistance: mergeSessionAssistancePreferences(undefined, parsed.sessionAssistance),
 		knowledgeBase: normalizeKnowledgeBase(parsed.knowledgeBase),
 		shortcuts: normalizeShortcuts(parsed.shortcuts),
 		appshot: normalizeAppshot(parsed.appshot),

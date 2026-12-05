@@ -838,6 +838,17 @@
     "appOpDesc": "让新建会话中的 Agent 可以操作 Atrix 应用。",
     "inputPrediction": "输入预测",
     "inputPredictionDesc": "每轮回答后预测你的下一句，以淡色显示在空输入框里，按 Tab 填入。",
+    "inputMcpReferences": "在输入框中引用 MCP",
+    "inputMcpReferencesDesc": "在斜杠面板里列出当前会话可用的 MCP 服务，可以下钻到具体工具，引用后由 Agent 决定是否调用。",
+    "sessionAssistance": {
+      "followSession": "跟随会话",
+      "titleModel": "自动标题模型",
+      "titleModelDesc": "生成会话标题时使用的模型与思考强度。",
+      "promptPredictionModel": "输入预测模型",
+      "promptPredictionModelDesc": "生成输入预测时使用的模型与思考强度。",
+      "loadFailed": "读取模型设置失败",
+      "saveFailed": "保存模型设置失败，已恢复为之前的设置"
+    },
     "agentSkill": "适配通用 Agent Skill",
     "agentSkillDesc": "自动发现 ~/.agents/skills 与项目 .agents/skills 下的 Agent Skill。",
     "maxTokens": "最大令牌数",
@@ -1256,6 +1267,7 @@
   "tabAppshot": "应用快照",
   "betaBadge": "BETA",
   "tabEnvironment": "应用环境",
+  "tabStorage": "存储空间",
   "tabExtensions": "更多选项",
   "tabKnowledge": "知识库设置",
   "tabPet": "Atrix Vivi",
@@ -1278,7 +1290,7 @@
   "ornamentNoneTitle": "无",
   "ornamentNoneHint": "空着这块位置，页面更清爽。",
   "ornamentViviTitle": "Vivi",
-  "ornamentViviHint": "Atrix 的白鼬 Vivi，会不时眨眼、挥手、从输入框上爬过。",
+"ornamentViviHint": "Atrix 的白鼬 Vivi，趴在输入框顶边上，爪子和尾巴垂过边沿。",
   "ornamentMarioTitle": "马里奥",
   "ornamentMarioHint": "一排像素砖块，顶一下中间的问号砖块会蹦出蘑菇。",
   "section_appearance-texture": "纹理",
@@ -1329,10 +1341,18 @@
   "chatBackgroundDoodleTitle": "涂鸦",
   "chatBackgroundDoodleHint": "铺满极细线的小图标，整体透一层五颜六色的渐变。",
   "section_appearance-app-icon": "应用图标",
-  "appIconGroup_classic": "经典",
-  "appIconGroup_animals": "动物",
-  "appIconGroup_pixel": "像素",
+  "appIconPicker": {
+    "close": "关闭",
+    "description": "拖动浏览，点一下就换上。"
+  },
   "appIcon_default": "默认",
+  "appIcon_penguin": "毛绒企鹅",
+  "appIcon_mini": "小 V",
+  "appIcon_strap": "扣带 V",
+  "appIcon_rabbit": "V 耳兔",
+  "appIcon_prompt": "提示符 V",
+  "appIcon_block": "立体小人",
+  "appIcon_droplet": "水滴",
   "appIcon_red": "红色",
   "appIcon_black": "黑色",
   "appIcon_light": "浅色",
@@ -1380,6 +1400,9 @@
   "section_environment-runtime": "运行时",
   "section_environment-tools": "开发工具",
   "section_environment-mirrors": "镜像源",
+  "section_storage-overview": "占用概览",
+  "section_storage-clean": "清理",
+  "section_storage-largest": "占用最大的对话和项目",
   "section_permissions-system": "系统权限",
   "section_imbridge-basics": "基础",
   "section_imbridge-channels": "消息渠道",
@@ -1403,6 +1426,7 @@
   "section_pet-developer": "开发调试",
   "updaterChecking": "正在检查...",
   "appVersion": "当前版本",
+  "updaterExternallyManaged": "请通过原安装渠道更新 Atrix（当前版本 {{version}}）。",
   "updaterIdle": "当前已是最新版本（{{version}}）",
   "updaterCheck": "检查更新",
   "updaterCheckingBtn": "检查中...",
@@ -1505,6 +1529,83 @@
     "useFormConfig": "表单配置",
     "editServerHint": "正在编辑「{{name}}」",
     "editServerFallback": "修改此连接器的配置"
+  },
+  "storage": {
+    "description": "看看内容和缓存占了多少空间，把不需要的腾出来。",
+    "total": "内容与缓存",
+    "scanning": "正在计算…",
+    "rescan": "重新计算",
+    "cleaning": "正在清理…",
+    "clean": "清理 {{size}}",
+    "inUse": "使用中",
+    "nothingToClean": "现在没有需要清理的内容。",
+    "open": "打开",
+    "reveal": "显示位置",
+    "delete": "删除",
+    "deleteFailed": "没能删除这个对话，请重试。",
+    "scanFailed": "没能计算占用，请重试。",
+    "cleanFailed": "清理没有完成，请重新计算后再试。",
+    "cleaned": "已清理 {{freed}}。",
+    "cleanedPartly": "已清理 {{freed}}，另有 {{skipped}} 项正在使用或已变化，没有清理。",
+    "blocked": "正在使用，现在不能清理。等对话或安装任务结束后重新计算。",
+    "trashTitle": "删除「{{name}}」？",
+    "trashConfirm": "移到废纸篓",
+    "trashMessage": {
+      "projects": "整个项目文件夹会移到系统废纸篓（回收站），并从项目列表移除。需要时可以从废纸篓恢复。",
+      "conversations": "这个文件夹没有对应的对话记录，会整个移到系统废纸篓（回收站）。需要时可以从废纸篓恢复。"
+    },
+    "trashBusy": "「{{name}}」正在使用，没有删除。先停止相关的对话或程序再试。",
+    "trashFailed": "没能删除「{{name}}」，请重新计算后再试。",
+    "confirmTitle": "清理 {{size}}？",
+    "afterClean": "都可以放心清理，需要时会重新生成或下载。清理后占用约 {{size}}。",
+    "selectHint": "勾选要清理的内容",
+    "assistPotential": "可能还能腾出 {{size}}",
+    "confirmAction": "清理",
+    "largestDescription": "点开可以逐层查看。这些是你的内容，不会自动清理。",
+    "tabs": {
+      "overview": "概览",
+      "content": "会话"
+    },
+    "view": "查看",
+    "all": "全部",
+    "rest": "其他较小的内容",
+    "empty": "还没有占用空间的对话和项目。",
+    "shares": {
+      "cleanable": "可以清理",
+      "yours": "你的内容"
+    },
+    "groups": {
+      "conversations": "对话",
+      "projects": "项目",
+      "knowledge": "知识库"
+    },
+    "owner": {
+      "conversations": "对话",
+      "projects": "项目"
+    },
+    "actions": {
+      "downloads": {
+        "title": "下载缓存",
+        "description": "安装依赖时留下的 npm 和 pip 缓存，清理后会在需要时重新下载。",
+        "confirm": "将删除 {{size}} 的 npm 和 pip 下载缓存。以后安装依赖时会重新下载。"
+      },
+      "interface": {
+        "title": "界面缓存",
+        "description": "Atrix 界面加载过的资源，清理后会自动重新生成。",
+        "confirm": "将删除 {{size}} 的界面缓存。下次打开部分页面会稍慢。"
+      },
+      "dependencies": {
+        "title": "闲置对话的依赖",
+        "description": "超过 14 天没用过的对话里的 node_modules，可以按锁文件重新安装。",
+        "confirm": "将删除 {{count}} 处依赖，共 {{size}}。对话记录和其他文件会保留；再次使用这些依赖前需要联网重新安装。"
+      }
+    },
+    "assistTitle": "让 Atrix 清理",
+    "assistDescription": "Atrix 会找出闲置的依赖、构建产物等可以清理的内容，列出清单，经你确认后再删除。",
+    "assistAction": "开始对话",
+    "assistNoModel": "需要先配置模型，Atrix 才能帮你清理。",
+    "assistSetupModel": "配置模型",
+    "assistMessage": "@skill:vetta-storage-cleanup 帮我看看 Atrix 占用了多少空间，列出可以清理的内容"
   },
   "aiAssist": {
     "cta": "让Atrix帮您配置",
@@ -1805,6 +1906,8 @@
     "shortcutDescription": "在应用内任何地方按下即可打开，再按一次或按 Esc 关闭",
     "sidebarHint": "侧栏顶部的搜索按钮也能打开启动器"
   },
+  "shortcutPreviousSessionLabel": "回到上一个会话",
+  "shortcutPreviousSessionDesc": "回到上一个打开的会话，再按一次切回来。想挑更早的会话用启动器。",
   "shortcutOpenModelSelectorLabel": "打开模型选择",
   "shortcutOpenModelSelectorDesc": "在输入框弹出模型菜单，可选模型、思考强度与沙箱权限；再按一次收起。",
   "shortcutSaveFileLabel": "保存文件",

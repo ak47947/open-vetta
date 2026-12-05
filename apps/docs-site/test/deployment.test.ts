@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -26,5 +26,27 @@ describe("Vercel deployment contract", () => {
 		};
 
 		expect(config.ignoreCommand).toBeUndefined();
+	});
+
+	it("keeps documentation pages prerendered instead of rendering per request", () => {
+		// Per-request rendering runs a function for every page view and exhausted the
+		// hosting quota once; the language must come from the route, not request headers.
+		const pagesRoot = resolve(appRoot, "app/[lang]");
+		const sources = readdirSync(pagesRoot, { recursive: true, encoding: "utf8" })
+			.filter((file) => file.endsWith(".tsx"))
+			.map((file) => ({ file, contents: readFileSync(resolve(pagesRoot, file), "utf8") }));
+
+		expect(sources.length).toBeGreaterThan(0);
+		for (const { file, contents } of sources) {
+			expect(contents, file).not.toMatch(/from "next\/headers"/u);
+			expect(contents, file).not.toMatch(/force-dynamic/u);
+		}
+	});
+
+	it("disables automatic prefetch for documentation sidebar links", () => {
+		const layout = readFileSync(resolve(appRoot, "app/[lang]/(docs)/layout.tsx"), "utf8");
+		const sidebarOptions = layout.match(/\bsidebar\s*=\s*\{\{(.*?)\}\}/su)?.[1];
+
+		expect(sidebarOptions).toMatch(/\bprefetch\s*:\s*false\b/u);
 	});
 });

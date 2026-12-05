@@ -17,8 +17,19 @@ describe("app-icon", () => {
 		expect(normalizeAppIconId("dark")).toBe("dark");
 	});
 
-	it("配色款保留既有 id，包括雪白款的历史 id", () => {
-		for (const id of ["red", "black", "light", "ermine"]) expect(normalizeAppIconId(id)).toBe(id);
+	it("上一版出厂的图标与同批配色方案都是可选风格，各自带 macOS 与圆角版本", () => {
+		for (const id of ["droplet", "penguin", "mini", "strap", "rabbit", "prompt", "block"]) {
+			expect(normalizeAppIconId(id)).toBe(id);
+			for (const suffix of ["-mac", "-round"]) {
+				expect(existsSync(join(__dirname, `../../build/app-icons/${id}${suffix}.png`)), `${id}${suffix}`).toBe(
+					true,
+				);
+			}
+		}
+	});
+
+	it("蓝底款的红、黑、浅色底版都是可选风格", () => {
+		for (const id of ["red", "black", "light"]) expect(normalizeAppIconId(id)).toBe(id);
 	});
 
 	it("黑底毛绒动物头像都是可选风格，各自带 macOS 与圆角版本", () => {
