@@ -34,6 +34,24 @@ describe("Node Vetta Desktop command port", () => {
 		expect(requestedFiles).toEqual([nodePath.join("/home/test/.vetta", "desktop-config.json")]);
 	});
 
+	it("prefers the Atrix install over the legacy Vetta executable", async () => {
+		const existing = new Set([
+			"/Applications/Atrix.app/Contents/MacOS/Atrix",
+			"/Applications/Vetta.app/Contents/MacOS/Vetta",
+		]);
+		const port = createNodeVettaDesktopCommandPort({
+			platform: "darwin",
+			environment: {},
+			vettaHomePath: "/home/test/.vetta",
+			fileExists: async (filePath) => existing.has(filePath),
+			readTextFile: async () => {
+				throw new Error("missing");
+			},
+		});
+
+		await expect(port.locate()).resolves.toEqual({ path: "/Applications/Atrix.app/Contents/MacOS/Atrix" });
+	});
+
 	it("reports a stale configured path when a default executable is available", async () => {
 		const port = createNodeVettaDesktopCommandPort({
 			platform: "darwin",

@@ -98,8 +98,8 @@ const DOMAIN_USAGE = {
 		alternatives: "文件下载使用对应下载能力；依赖使用包管理器；本地文件使用文件工具。",
 	},
 	storage: {
-		target: "Vetta Desktop 数据目录（~/.vetta）的磁盘占用与可再生内容",
-		useWhen: "用户想知道 Vetta 占了多少空间，或要清理 Vetta 的缓存、闲置依赖和构建产物。",
+		target: "Atrix Desktop 数据目录（~/.vetta）的磁盘占用与可再生内容",
+		useWhen: "用户想知道 Atrix 占了多少空间，或要清理 Atrix 的缓存、闲置依赖和构建产物。",
 		avoidWhen: "清理整台电脑、其他应用或用户自己仓库里的文件；删除对话、知识库等用户内容。",
 		alternatives: "用户仓库使用文件工具和包管理器；知识库使用 knowledge；对话由用户在侧栏删除。",
 	},

@@ -183,7 +183,7 @@ export async function withDesignPort<T>(
 
 /** 后台会话的截图、导出全靠离屏窗口；旧宿主没有这个能力时要把原因说清楚。 */
 export const HEADLESS_CAPTURE_UNSUPPORTED =
-	"This design is not open on the canvas, and this version of Vetta cannot render it without the canvas. Ask the user to open this conversation and the Design tab, then retry.";
+	"This design is not open on the canvas, and this version of Atrix cannot render it without the canvas. Ask the user to open this conversation and the Design tab, then retry.";
 
 /** 宿主每个插件最多 4 个离屏窗口，画布正忙着出位图时可能暂时没有空位。 */
 export function describeCaptureFailure(error: unknown): string {

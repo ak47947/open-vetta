@@ -9,7 +9,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>Vetta</string>
+	<string>Atrix</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -49,15 +49,15 @@
 		<string>_vetta._tcp</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Vetta uses the camera to scan the pairing code on your computer and to take photos you send.</string>
+	<string>Atrix uses the camera to scan the pairing code on your computer and to take photos you send.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Vetta needs local network access to connect directly to your computer on the same Wi-Fi.</string>
+	<string>Atrix needs local network access to connect directly to your computer on the same Wi-Fi.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Vetta uses the microphone while you hold the message field to dictate.</string>
+	<string>Atrix uses the microphone while you hold the message field to dictate.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Vetta shows your latest photos in the attach sheet so you can send one with a tap.</string>
+	<string>Atrix shows your latest photos in the attach sheet so you can send one with a tap.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Vetta turns what you say into text for your message.</string>
+	<string>Atrix turns what you say into text for your message.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
