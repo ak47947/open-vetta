@@ -53,16 +53,25 @@ describe("MarketplaceDownloadStats", () => {
 		let status = 404;
 		// 每次请求返回不同的数字，读到的值就能说明实际请求到了第几次。
 		let served = 0;
+		const path = await cachePath();
 		const stats = new MarketplaceDownloadStats({
 			url: "https://example.com/stats.json",
-			cachePath: await cachePath(),
+			cachePath: path,
 			onChange: vi.fn(),
 			fetcher: async () => new Response(body({ rea: ++served }), { status }),
 			now: () => now,
 		});
-		const readSettled = async (force = false) => {
+		// 缓存写入是后台刷新的最后一步；等它落盘，才能确认上一轮刷新已结束、force 不会再被跳过。
+		const readSettled = async (force = false, fetched?: number) => {
 			await stats.read(force);
-			await settle();
+			if (fetched === undefined) {
+				await settle();
+				return stats.read();
+			}
+			await vi.waitFor(async () => {
+				const cached = JSON.parse(await readFile(path, "utf8")) as { downloads: unknown };
+				expect(cached.downloads).toEqual({ rea: fetched });
+			});
 			return stats.read();
 		};
 
@@ -71,11 +80,11 @@ describe("MarketplaceDownloadStats", () => {
 		expect(await readSettled()).toEqual({});
 
 		now = 6 * 60_000;
-		expect(await readSettled()).toEqual({ rea: 2 });
+		expect(await readSettled(false, 2)).toEqual({ rea: 2 });
 		now = 30 * 60_000;
 		expect(await readSettled()).toEqual({ rea: 2 });
 
-		expect(await readSettled(true)).toEqual({ rea: 3 });
+		expect(await readSettled(true, 3)).toEqual({ rea: 3 });
 	});
 
 	it("rejects foreign documents and drops malformed counts", () => {
