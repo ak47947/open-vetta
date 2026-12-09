@@ -8,6 +8,7 @@ import {
 	parseDebFields,
 	parseRpmFields,
 	readExpectedVersion,
+	verifyLinuxArtifactNames,
 	verifyLinuxPackageInspection,
 } from "./verify-linux-packages.mjs";
 
@@ -39,6 +40,25 @@ test("Linux package inspection rejects a Debian package without its MIME definit
 	assert.throws(() => verifyLinuxPackageInspection({ expectedVersion, deb: incompleteDeb, rpm }), {
 		message: `[verify-linux-packages] Debian package is missing ${mimePath}`,
 	});
+});
+
+test("Linux package file names carry the Atrix product name", () => {
+	assert.doesNotThrow(() =>
+		verifyLinuxArtifactNames(
+			expectedVersion,
+			"/release/Atrix-1.2.3-linux-amd64.deb",
+			"/release/Atrix-1.2.3-linux-x86_64.rpm",
+		),
+	);
+	assert.throws(
+		() =>
+			verifyLinuxArtifactNames(
+				expectedVersion,
+				"/release/vetta_1.2.3_amd64.deb",
+				"/release/vetta-1.2.3.x86_64.rpm",
+			),
+		/deb package is named vetta_1\.2\.3_amd64\.deb, expected Atrix-1\.2\.3-linux-amd64\.deb/,
+	);
 });
 
 for (const [requiredName, wrongCase, expectedError] of [

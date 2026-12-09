@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { parse } from "yaml";
+import { linuxArtifactFileNames } from "./linux-packaging-contract.mjs";
 
 const execFileAsync = promisify(execFile);
 const packageDir = resolve(import.meta.dirname, "..");
@@ -82,6 +83,19 @@ export function verifyLinuxPackageInspection({ expectedVersion, deb, rpm }) {
 	verifyPayload("RPM", rpm.paths);
 }
 
+/** 安装包文件名必须跟着产品名走，不能退回 electron-builder 的包名默认值（vetta_...）。 */
+export function verifyLinuxArtifactNames(version, debPath, rpmPath) {
+	const expected = linuxArtifactFileNames(version);
+	const actual = { deb: basename(debPath), rpm: basename(rpmPath) };
+	for (const extension of ["deb", "rpm"]) {
+		if (actual[extension] !== expected[extension]) {
+			throw new Error(
+				`[verify-linux-packages] ${extension} package is named ${actual[extension]}, expected ${expected[extension]}`,
+			);
+		}
+	}
+}
+
 async function findExactlyOnePackage(releaseDir, extension) {
 	const files = (await readdir(releaseDir, { withFileTypes: true }))
 		.filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(extension))
@@ -120,6 +134,7 @@ export async function verifyLinuxPackages({ releaseDir = defaultReleaseDir } = {
 		findExactlyOnePackage(releaseDir, ".deb"),
 		findExactlyOnePackage(releaseDir, ".rpm"),
 	]);
+	verifyLinuxArtifactNames(expectedVersion, debPath, rpmPath);
 	const [debFields, debContents, rpmFields, rpmContents] = await Promise.all([
 		execFileAsync("dpkg-deb", ["--field", debPath]),
 		execFileAsync("dpkg-deb", ["--contents", debPath]),

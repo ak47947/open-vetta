@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { resolveBuildResourceFilters } from "./build-resource-filters.mjs";
 import { validateDesktopBuildEnvironment } from "./desktop-build-environment.mjs";
 import { DESKTOP_BUILD_OUTPUTS, VETTA_PLUGIN_FILE_ASSOCIATION } from "./desktop-packaging-layout.mjs";
-import { LINUX_PACKAGE_METADATA, LINUX_RELEASE_TARGETS } from "./linux-packaging-contract.mjs";
+import { LINUX_ARTIFACT_NAME, LINUX_PACKAGE_METADATA, LINUX_RELEASE_TARGETS } from "./linux-packaging-contract.mjs";
 import { loadBuildEnv } from "./load-build-env.mjs";
 import { resolveInstalledPackageRoot } from "./installed-package-root.mjs";
 import { resolvePackagedNativeDependencies } from "./packaged-native-dependencies.mjs";
@@ -841,6 +841,14 @@ const builderConfig = {
 		maintainer: LINUX_PACKAGE_METADATA.maintainer,
 		synopsis: "AI agent desktop application",
 		vendor: LINUX_PACKAGE_METADATA.vendor,
+	},
+	// electron-builder 默认拿 package.json 的包名拼 deb/rpm 文件名（vetta_...），
+	// 这三个安装包要和 mac/win 产物一样以产品名 Atrix 出现。
+	deb: {
+		artifactName: LINUX_ARTIFACT_NAME,
+	},
+	rpm: {
+		artifactName: LINUX_ARTIFACT_NAME,
 	},
 	// Sidecar binaries are picked up from the staged ./im-gateway dir
 	// (populated above by the cross-build step).

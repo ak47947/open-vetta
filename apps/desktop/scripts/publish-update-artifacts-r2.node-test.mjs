@@ -14,8 +14,8 @@ import {
 } from "./publish-update-artifacts-r2.mjs";
 
 test("contentTypeFor publishes native package formats with package media types", () => {
-	assert.equal(contentTypeFor("vetta_1.2.3_amd64.deb"), "application/vnd.debian.binary-package");
-	assert.equal(contentTypeFor("vetta-1.2.3.x86_64.rpm"), "application/x-rpm");
+	assert.equal(contentTypeFor("Atrix-1.2.3-linux-amd64.deb"), "application/vnd.debian.binary-package");
+	assert.equal(contentTypeFor("Atrix-1.2.3-linux-x86_64.rpm"), "application/x-rpm");
 	assert.equal(contentTypeFor("Vetta-1.2.3-win-x64.msi"), "application/x-msi");
 });
 
@@ -61,22 +61,22 @@ test("collectArtifacts uploads the deb and rpm packages listed in Linux metadata
 				[
 					"version: 1.2.3",
 					"files:",
-					"  - url: Vetta-1.2.3.AppImage",
-					"  - url: vetta_1.2.3_amd64.deb",
-					"  - url: vetta-1.2.3.x86_64.rpm",
-					"path: Vetta-1.2.3.AppImage",
+					"  - url: Atrix-1.2.3.AppImage",
+					"  - url: Atrix-1.2.3-linux-amd64.deb",
+					"  - url: Atrix-1.2.3-linux-x86_64.rpm",
+					"path: Atrix-1.2.3.AppImage",
 					"",
 				].join("\n"),
 			),
-			writeFile(join(directory, "Vetta-1.2.3.AppImage"), "appimage"),
-			writeFile(join(directory, "vetta_1.2.3_amd64.deb"), "deb"),
-			writeFile(join(directory, "vetta-1.2.3.x86_64.rpm"), "rpm"),
+			writeFile(join(directory, "Atrix-1.2.3.AppImage"), "appimage"),
+			writeFile(join(directory, "Atrix-1.2.3-linux-amd64.deb"), "deb"),
+			writeFile(join(directory, "Atrix-1.2.3-linux-x86_64.rpm"), "rpm"),
 		]);
 
 		assert.deepEqual(await collectArtifacts(directory), [
-			"Vetta-1.2.3.AppImage",
-			"vetta-1.2.3.x86_64.rpm",
-			"vetta_1.2.3_amd64.deb",
+			"Atrix-1.2.3-linux-amd64.deb",
+			"Atrix-1.2.3-linux-x86_64.rpm",
+			"Atrix-1.2.3.AppImage",
 			"latest-linux.yml",
 		]);
 	} finally {

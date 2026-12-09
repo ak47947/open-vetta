@@ -7,6 +7,7 @@ import {
 	DESKTOP_REQUIRED_SOURCE_FILES,
 	VETTA_PLUGIN_FILE_ASSOCIATION,
 } from "./desktop-packaging-layout.mjs";
+import { LINUX_ARTIFACT_NAME, LINUX_PACKAGE_METADATA, linuxArtifactFileNames } from "./linux-packaging-contract.mjs";
 
 const desktopRoot = join(import.meta.dirname, "..");
 
@@ -37,4 +38,15 @@ test("packaged Desktop registers the dedicated Vetta plugin package type", () =>
 		mimeType: "application/vnd.vetta.plugin+zip",
 		role: "Editor",
 	});
+});
+
+test("Linux deb and rpm artifacts carry the Atrix product name", () => {
+	assert.equal(LINUX_ARTIFACT_NAME, "${productName}-${version}-linux-${arch}.${ext}");
+	assert.deepEqual(linuxArtifactFileNames("1.2.3"), {
+		deb: "Atrix-1.2.3-linux-amd64.deb",
+		rpm: "Atrix-1.2.3-linux-x86_64.rpm",
+	});
+	assert.equal(LINUX_PACKAGE_METADATA.author.name, "Atrix");
+	assert.equal(LINUX_PACKAGE_METADATA.vendor, "Atrix");
+	assert.ok(LINUX_PACKAGE_METADATA.maintainer.startsWith("Atrix <"));
 });
