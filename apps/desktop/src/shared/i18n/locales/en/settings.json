@@ -258,16 +258,30 @@
   "notificationEventFailed": "Task failed",
   "notificationEventActionRequired": "Action required",
   "notificationSystemBanner": "System banner",
-  "notificationPreview": "Audition sound",
-  "notificationPreviewAction": "Play",
-  "notificationNoSound": "No sound",
+  "notificationSoundPicker": {
+    "title": "Choose sound",
+    "description": "Click a sound to hear it and use it.",
+    "close": "Close"
+  },
   "notificationScopeBackground": "Only in background",
   "notificationScopeAway": "When away from session",
   "notificationScopeAlways": "Always",
   "notificationSoundSoftChime": "Soft chime",
-  "notificationSoundSingleBell": "Single bell",
-  "notificationSoundWoodTap": "Wood tap",
-  "notificationSoundDigitalPulse": "Digital pulse",
+  "notificationSoundWarmTone": "Warm tone",
+  "notificationSoundQuickDouble": "Quick double",
+  "notificationSoundCrispDrop": "Crisp drop",
+  "notificationSoundFallingChime": "Falling chime",
+  "notificationSoundCrystalBell": "Crystal bell",
+  "notificationSoundBounce": "Bounce",
+  "notificationSoundRisingTriad": "Rising triad",
+  "notificationSoundSoftChimeDescription": "Two chords, one after the other. The quietest choice, easy to leave on all day.",
+  "notificationSoundWarmToneDescription": "A single rounded mid tone that settles softly. Good for long, focused sessions.",
+  "notificationSoundQuickDoubleDescription": "Two short taps that are over in a blink and barely break your train of thought.",
+  "notificationSoundCrispDropDescription": "A crisp high-then-low drop: clean, short, and easy to tell apart.",
+  "notificationSoundFallingChimeDescription": "A bright chime that settles lower with a slightly longer tail, like saying 'done'.",
+  "notificationSoundCrystalBellDescription": "A clear, ringing bell with long overtones. The easiest to hear over background noise.",
+  "notificationSoundBounceDescription": "Springs up and lands again. Light and playful.",
+  "notificationSoundRisingTriadDescription": "Three notes climbing upward, with a little lift of accomplishment.",
   "debugMode": "Debug mode",
   "debugModeDescription": "Enable debug mode to help developers diagnose issues",
   "exportDiagnostics": "Export diagnostics",
@@ -432,6 +446,10 @@
         "images": {
           "title": "Image processing",
           "description": "Configure image normalization, safety limits, compression, and model request budgets."
+        },
+        "tools": {
+          "title": "Tool loading",
+          "description": "Choose whether non-core tools are loaded on demand or sent in full with every request."
         }
       },
       "vetta": {
@@ -442,6 +460,10 @@
       }
     },
     "fields": {
+      "loadOnDemand": {
+        "title": "Load tools on demand",
+        "description": "Send only core tools with every request and load the rest through tool search when needed. Saves tokens in long conversations; turn it off for small models that struggle to call tool search."
+      },
       "enabled": {
         "title": "Automatic compaction",
         "description": "Compact long conversations as they approach the model limit. Manual compaction remains available when this is off."
@@ -456,7 +478,7 @@
       },
       "keepRecentTokens": {
         "title": "Recent conversation kept after compaction (tokens)",
-        "description": "Keep about this many tokens of recent conversation verbatim when compacting; older content is summarized."
+        "description": "Keep about this many tokens of recent conversation verbatim when compacting; older content is summarized. 0 keeps only the most recent step."
       },
       "autoResize": {
         "title": "Automatic resize",
@@ -1497,6 +1519,7 @@
   "loadFailed": "Failed to load",
   "added": "Added",
   "jsonMustHaveMcpServers": "JSON must contain a mcpServers object",
+  "jsonPasteNoServers": "No connectors found. Paste a full mcpServers config, or a named entry such as \"name\": { ... }.",
   "jsonTypeMustBeStdioOrHttp": "Server \"{{name}}\" type must be \"stdio\", \"http\" or \"sse\"",
   "jsonMissingUrl": "Server \"{{name}}\" is missing the url field",
   "jsonMissingCommand": "Server \"{{name}}\" is missing the command field",
@@ -1523,7 +1546,7 @@
     "customConnector": "Custom connector",
     "customConnectorTitle": "Add custom connector",
     "manualHint": "Enter your own MCP config. Most people only need Recommended.",
-    "jsonHint": "Paste standard MCP JSON. Its connectors will be merged into your existing configuration.",
+    "jsonHint": "Paste MCP JSON. Its connectors will be merged into your existing configuration. Paste a full mcpServers config, or just the \"name\": { ... } entry.",
     "jsonInputLabel": "MCP JSON configuration",
     "useJsonConfig": "JSON configuration",
     "useFormConfig": "Form configuration",
@@ -1598,6 +1621,11 @@
         "title": "Dependencies in idle chats",
         "description": "node_modules in chats unused for more than 14 days. They can be reinstalled from the lockfile.",
         "confirm": "This deletes {{size}} of dependencies. Folders: {{count}}. Chat history and other files are kept. You need to be online to reinstall the dependencies before using them again."
+      },
+      "snapshots": {
+        "title": "Turn review snapshots",
+        "description": "Snapshots kept for non-Git projects (such as SVN) so each turn can be reviewed and reverted. After cleaning, the last turn can no longer be reverted; the next turn records again.",
+        "confirm": "This deletes turn review snapshots for {{count}} projects, {{size}} in total. The last turn in those projects can no longer be reverted. Project files are not affected."
       }
     },
     "assistTitle": "Clean up with Atrix",
@@ -2310,7 +2338,9 @@
       "requests": "Model requests",
       "inputHint": "{{rate}} cache hits · {{value}}",
       "outputHint": "{{rate}} of total",
-      "requestsHint": "Includes each follow-up after a tool call"
+      "requestsHint": "Includes each follow-up after a tool call",
+      "cost": "Estimated cost",
+      "costHint": "Estimated from model prices. Models without a price are not counted."
     },
     "sections": {
       "trend": "Usage trend",
@@ -2326,7 +2356,8 @@
     "table": {
       "model": "Model",
       "total": "Total",
-      "share": "Share"
+      "share": "Share",
+      "cost": "Estimated cost"
     },
     "series": {
       "unknown": "Unknown model",

@@ -208,6 +208,11 @@ export interface ConversationFeedState {
 	readonly queuedUsers: readonly ConversationUserMessageViewModel[];
 	/** Turn currently streaming, from `conversation.turn.*` facts. */
 	readonly activeTurnId: string | null;
+	/**
+	 * A failed reply that an automatic retry runs again, as it was when it failed. The row
+	 * shows in progress meanwhile; the retry's Turn continues it, or a stopped retry restores it.
+	 */
+	readonly awaitingRetry: Extract<ChatConversationItem, { readonly kind: "agent" }> | null;
 	/** Counter for renderer-local item ids (drafts before a Turn exists, local errors). */
 	readonly localSequence: number;
 }
@@ -221,6 +226,7 @@ export function createConversationFeedState(runtimeId: string | null = null): Co
 		sequence: 0,
 		queuedUsers: [],
 		activeTurnId: null,
+		awaitingRetry: null,
 		localSequence: 0,
 	};
 }
@@ -357,6 +363,13 @@ export interface RetryProgress {
 	details?: ChatErrorDetails;
 }
 export const retryProgressAtom = atom<RetryProgress | null>(null);
+
+/** 模型配置声称支持图片、实际被服务端拒绝后的提示；按会话 runtimeId 索引，用户关闭后移除。 */
+export interface ModelImageInputNotice {
+	provider: string;
+	modelId: string;
+}
+export const modelImageInputNoticeBySessionAtom = atom<Record<string, ModelImageInputNotice>>({});
 
 /** 当前 session 是否正在懒重载 MCP 配置（用户发 prompt 后 ~1-3s）。
  * 仅由 Coding Agent MCP 扩展观察驱动；UI 用一条非阻塞的小提示告知用户。 */

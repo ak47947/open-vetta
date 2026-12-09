@@ -1,6 +1,8 @@
 import type {
 	Api,
 	AssistantMessage,
+	AssistantMessageEventStream,
+	Context,
 	ImageContent,
 	Message,
 	Model,
@@ -99,6 +101,11 @@ export interface TurnInputQueue {
 	takeSteeringInputs?(): readonly QueuedSessionInput[];
 	takeFollowUpInputs?(): readonly QueuedSessionInput[];
 	enqueueFollowUps(messages: readonly UserMessage[], options?: { readonly internal?: boolean }): void;
+	/**
+	 * 取走回合进行中到达的异步上下文（后台任务、子代理通知）。Engine 只在工具批次结束、
+	 * 下一次模型调用之前调用；取走后这些记录随当前 Turn 落盘，不再另起续跑。
+	 */
+	takeAsyncContext?(): readonly SessionContextRecord[];
 }
 
 export type InstructionCacheability = "stable" | "volatile";
@@ -229,8 +236,30 @@ export interface ContextPreparationInput {
 	readonly document?: ConversationDocument;
 	/** 计算压缩切点的显式稳定分支；首个模型调用可固定为当前 Turn 的进入时视图。 */
 	readonly compactionSourceDocument?: ConversationDocument;
+	/** 在触发本检查点的模型调用框架上准备一次旁路请求；没有已解析的框架时不提供。 */
+	readonly prepareSideRequest?: ModelCallSideRequestFactory;
 	reportObservation(observation: RuntimeSessionObservationEvent): Promise<void>;
 }
+
+/**
+ * 复用某次模型调用框架的旁路请求：指令、工具、会话缓存键与推理档位都相同，消息按模型调用同样定稿，
+ * 因而与主对话共享 Provider 提示词缓存前缀。准备时就捕获所需的一切，之后可以在 Turn 结束后继续发送。
+ */
+export interface ModelCallSideRequest {
+	/** 实际发送的 Provider 上下文。 */
+	readonly context: Context;
+	stream(options: ModelCallSideRequestStreamOptions): Promise<AssistantMessageEventStream>;
+}
+
+export interface ModelCallSideRequestStreamOptions {
+	readonly maxTokens?: number;
+	readonly signal: AbortSignal;
+}
+
+export type ModelCallSideRequestFactory = (
+	messages: readonly Message[],
+	signal: AbortSignal,
+) => Promise<ModelCallSideRequest>;
 
 export interface PreparedContext {
 	readonly messages: readonly Message[];
@@ -410,6 +439,11 @@ export interface ModelCallContributionProvider {
 export interface ModelCallFrame {
 	readonly instructions: readonly InstructionBlock[];
 	readonly tools: ReadonlyMap<string, RuntimeToolDefinition>;
+	/**
+	 * Executable when the model calls them by name, but never sent to the provider. Names must not
+	 * overlap `tools`. Lets a product answer a call to a tool it has not advertised yet.
+	 */
+	readonly unlistedTools?: ReadonlyMap<string, RuntimeToolDefinition>;
 	/**
 	 * `instructions` 合成后的系统提示词中，稳定前缀的字符长度。Provider 可据此切出缓存断点。
 	 *
@@ -973,6 +1007,7 @@ export interface TurnEngineContextCheckpointRequest {
 	readonly modelCallIndex?: number;
 	readonly assistantMessage?: AssistantMessage;
 	readonly recoveryAttempt: number;
+	readonly prepareSideRequest?: ModelCallSideRequestFactory;
 }
 
 export type TurnEngineContextCheckpointHandler = (

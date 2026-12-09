@@ -211,9 +211,10 @@ async function executeRun(
 				signal,
 			);
 			state.messages.push(...batch.results);
-			if (batch.steeringMessages && batch.steeringMessages.length > 0) {
-				pendingInput = { kind: "steering", messages: batch.steeringMessages };
-			}
+			pendingInput =
+				batch.steeringMessages && batch.steeringMessages.length > 0
+					? { kind: "steering", messages: batch.steeringMessages }
+					: await takeInput(request, "context", state, signal);
 		}
 	} catch (error) {
 		finish(signal.aborted ? "aborted" : "failed", state, emit, error);
@@ -226,7 +227,12 @@ async function takeInput(
 	state: RunState,
 	signal: AbortSignal,
 ): Promise<PendingInput | undefined> {
-	const collector = kind === "steering" ? request.takeSteeringMessages : request.takeContinuationMessages;
+	const collector =
+		kind === "steering"
+			? request.takeSteeringMessages
+			: kind === "continuation"
+				? request.takeContinuationMessages
+				: request.takeContextMessages;
 	if (!collector) return undefined;
 	const messages = await interruptible(
 		collector({ modelCallIndex: state.modelCalls, messages: [...state.messages], signal }),
@@ -314,20 +320,20 @@ async function checkpoint(
 	assistantMessage?: AgentRunResult["lastAssistantMessage"],
 ): Promise<AgentCheckpointResult | undefined> {
 	if (!request.checkpoint) return undefined;
-	return await withTimeout(
-		request.checkpoint(
-			{
-				reason,
-				messages: [...state.messages],
-				modelCallIndex,
-				recoveryAttempt: state.consecutiveRecoveryAttempts,
-				assistantMessage,
-			},
-			signal,
-		),
-		request.limits.checkpointTimeoutMs,
-		signal,
+	const timeoutMs = request.limits.checkpointTimeoutMs;
+	// The checkpoint gets its own signal so its work stops once the run gives up waiting for it.
+	const timedOut = new AbortController();
+	const work = request.checkpoint(
+		{
+			reason,
+			messages: [...state.messages],
+			modelCallIndex,
+			recoveryAttempt: state.consecutiveRecoveryAttempts,
+			assistantMessage,
+		},
+		AbortSignal.any([signal, timedOut.signal]),
 	);
+	return await withTimeout(work, timeoutMs, signal, timedOut);
 }
 
 function finish(
@@ -400,10 +406,19 @@ function interruptible<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> 
 	});
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, signal: AbortSignal): Promise<T> {
+function withTimeout<T>(
+	promise: Promise<T>,
+	timeoutMs: number,
+	signal: AbortSignal,
+	onTimeout: AbortController,
+): Promise<T> {
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	const timeout = new Promise<never>((_resolve, reject) => {
-		timer = setTimeout(() => reject(new Error(`Agent checkpoint exceeded ${timeoutMs}ms`)), timeoutMs);
+		timer = setTimeout(() => {
+			const error = new Error(`Agent checkpoint exceeded ${timeoutMs}ms`);
+			onTimeout.abort(error);
+			reject(error);
+		}, timeoutMs);
 	});
 	return interruptible(Promise.race([promise, timeout]), signal).finally(() => {
 		if (timer) clearTimeout(timer);

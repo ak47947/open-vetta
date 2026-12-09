@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { stringify } from "yaml";
 import { WINDOWS_LEGACY_PRODUCT_NAMES, WINDOWS_PRODUCT_NAME } from "./windows-packaging-contract.mjs";
 
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z.+-]{0,63}$/;
@@ -29,6 +30,30 @@ async function renameWithRetry(source, destination) {
 	}
 }
 
+export function windowsAppUpdateConfigPath(appOutDir, version) {
+	return join(appOutDir, "versions", version, "resources", "app-update.yml");
+}
+
+function firstPublishConfig(publish) {
+	const config = Array.isArray(publish) ? publish[0] : publish;
+	return config && typeof config === "object" ? config : undefined;
+}
+
+// electron-builder 只给 NSIS/AppX 写 app-update.yml。Inno、MSI、ZIP 都从 afterPack 之后的
+// 同一份目录打包，所以在这里写进版本目录，三种 Windows 安装包才都能应用内更新。
+export async function writeAppUpdateConfig(appOutDir, version, publishConfig) {
+	const appUpdateConfigPath = windowsAppUpdateConfigPath(appOutDir, version);
+	if (publishConfig) {
+		await writeFile(
+			appUpdateConfigPath,
+			stringify({ ...publishConfig, updaterCacheDirName: "vetta-updater" }),
+			"utf8",
+		);
+		return;
+	}
+	await rm(appUpdateConfigPath, { force: true });
+}
+
 export function validateLayoutVersion(version) {
 	if (!VERSION_PATTERN.test(version) || version === "." || version === "..") {
 		throw new Error(`[windows-version-layout] invalid version: ${version}`);
@@ -50,7 +75,12 @@ export async function createWindowsVersionLayout(appOutDir, version, launcherPat
 		) ?? executableName;
 
 	for (const entry of entries) {
-		if (entry === "versions" || entry === `${WINDOWS_PRODUCT_NAME}Launcher.exe` || entry === "VettaLauncher.exe") continue;
+		if (
+			entry === "versions" ||
+			entry === `${WINDOWS_PRODUCT_NAME}Launcher.exe` ||
+			WINDOWS_LEGACY_PRODUCT_NAMES.some((name) => entry === `${name}Launcher.exe`)
+		)
+			continue;
 		await renameWithRetry(join(appOutDir, entry), join(versionDir, entry));
 	}
 	await renameWithRetry(launcherPath, join(appOutDir, targetExeName));
@@ -102,6 +132,7 @@ export async function brandVersionedExecutable(context, version) {
 export async function applyWindowsVersionLayout(context, launcherPath) {
 	const version = validateLayoutVersion(context.packager.appInfo.version);
 	await createWindowsVersionLayout(context.appOutDir, version, launcherPath);
+	await writeAppUpdateConfig(context.appOutDir, version, firstPublishConfig(context.packager.config?.publish));
 	await brandVersionedExecutable(context, version);
 	return version;
 }
