@@ -18,6 +18,7 @@ import { buildMessageHeightEstimates, createMessageItemSizeRecorder } from "../c
 import { collectAgentUsages } from "../components/message-list/message-list-derived";
 import { ModelSwitchBoundary } from "../components/message-list/MessageItem";
 import { MessageTimeline } from "../components/message-list/MessageTimeline";
+import type { ReplySegment } from "../components/message-list/replySegments";
 import { DefaultAgentMessage, DefaultEventMessage, DefaultUserMessage } from "./defaults";
 import { ConversationRowDecorations } from "./extensions";
 import { ConversationMessageScope } from "./message-scope";
@@ -96,6 +97,7 @@ interface TemplateRowProps {
 	readonly isTail: boolean;
 	readonly isLastUserMessage: boolean;
 	readonly participant?: ConversationParticipantViewModel;
+	readonly replySegment?: ReplySegment;
 }
 
 /** One row rendered from a message template; memoized so only rows whose message changed re-render. */
@@ -111,23 +113,32 @@ const TemplateRow = memo(function TemplateRow({ template, ...row }: TemplateRowP
 export function ConversationMessages({ children }: { readonly children?: ReactNode }) {
 	const { model, onItemsRendered } = useConversationViewport("Conversation.Messages");
 	const templates: MessageTemplates = useMessageTemplates(children);
-	const { messages, modelSwitchLabels, scroll, tailMessageId, participantsById, feedKey, deferredContentReady } =
-		model;
+	const {
+		messages,
+		modelSwitchLabels,
+		replySegments,
+		scroll,
+		tailMessageId,
+		participantsById,
+		feedKey,
+		deferredContentReady,
+	} = model;
 	const diagnosticsEnabled = perfMessageScrollEnabled();
 	const virtualizerKey = useMessageVirtualizerKey(feedKey, messages);
 	const heightEstimates = useMemo(() => buildMessageHeightEstimates(messages, feedKey), [messages, feedKey]);
+	const latestSizeInputRef = useRef({ messages, heightEstimates });
+	latestSizeInputRef.current = { messages, heightEstimates };
 	const itemSize = useMemo<SizeFunction>(() => {
-		const measure = createMessageItemSizeRecorder(messages, feedKey);
-		if (!diagnosticsEnabled) return measure;
 		return (element, field) => {
-			const measured = measure(element, field);
-			if (field !== "offsetHeight") return measured;
+			const { messages: currentMessages, heightEstimates: currentEstimates } = latestSizeInputRef.current;
+			const measured = createMessageItemSizeRecorder(currentMessages, feedKey)(element, field);
+			if (!diagnosticsEnabled || field !== "offsetHeight") return measured;
 			const index = Number.parseInt(element.dataset.index ?? "", 10);
-			const estimated = Number.isInteger(index) ? heightEstimates[index] : undefined;
+			const estimated = Number.isInteger(index) ? currentEstimates[index] : undefined;
 			if (estimated !== undefined) perfMessageScrollRecordItemSize(index, estimated, measured);
 			return measured;
 		};
-	}, [diagnosticsEnabled, heightEstimates, messages, feedKey]);
+	}, [diagnosticsEnabled, feedKey]);
 	const handleRangeChanged = useCallback(
 		(range: ListRange) => {
 			if (diagnosticsEnabled) perfMessageScrollRecordRange(range);
@@ -159,6 +170,7 @@ export function ConversationMessages({ children }: { readonly children?: ReactNo
 			const participant = message.kind === "agent" ? participantsById.get(message.authorId) : undefined;
 			const isTail = message.id === tailMessageId;
 			const isLastUserMessage = message.id === lastUserMessageId;
+			const replySegment = replySegments.get(message.id);
 			return (
 				<MessageRow message={message} isLast={index === messages.length - 1}>
 					{modelSwitchLabel && <ModelSwitchBoundary {...modelSwitchLabel} />}
@@ -170,12 +182,21 @@ export function ConversationMessages({ children }: { readonly children?: ReactNo
 							isTail={isTail}
 							isLastUserMessage={isLastUserMessage}
 							{...(participant ? { participant } : {})}
+							{...(replySegment ? { replySegment } : {})}
 						/>
 					</ConversationRowDecorations>
 				</MessageRow>
 			);
 		},
-		[lastUserMessageId, messages.length, modelSwitchLabels, tailMessageId, participantsById, templates],
+		[
+			lastUserMessageId,
+			messages.length,
+			modelSwitchLabels,
+			replySegments,
+			tailMessageId,
+			participantsById,
+			templates,
+		],
 	);
 
 	return (

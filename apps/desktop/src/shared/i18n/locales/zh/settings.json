@@ -131,13 +131,13 @@
       "note2Desc": "带选项的内容会变成编号列表，回复编号或选项文字即可。"
     }
   },
-  "title": "设置",
   "remote": {
     "title": "远程连接",
     "description": "在手机上查看并继续这台电脑上的会话，全程端到端加密。",
     "actionFailed": "操作失败，请重试。",
     "loadFailed": "暂时无法加载远程连接状态，请稍后重试。",
     "connectionFailed": "手机连接暂时不可用，请稍后重试。",
+    "relayConflict": "这台电脑上还有另一个 Atrix（比如开发版）在用同一份配对，手机会在两者之间来回切换。请只保留一个在运行。",
     "approvals": {
       "title": "等待你放行的手机",
       "description": "核对手机上的验证码一致后再允许。",
@@ -247,10 +247,8 @@
   "fullAccess": "完全访问",
   "useSandbox": "使用沙盒",
   "systemNotifications": "系统通知",
-  "systemNotificationsDescription": "控制 Agent 事件的系统横幅；手机连接等安全通知仍保持原有行为",
   "notificationSystemTiming": "系统通知时机",
   "notificationSound": "提示音",
-  "notificationSoundDescription": "任务完成、失败或等待审批时播放提示音",
   "notificationSoundTiming": "提示音时机",
   "notificationSoundVolume": "提示音音量",
   "notificationEvents": "事件",
@@ -288,8 +286,9 @@
   "exportDiagnosticsDescription": "打包最近日志、内存日志缓冲与系统信息，便于反馈问题时排查",
   "export": "导出",
   "startAppGuide": "App 引导",
-  "startAppGuideDescription": "重新打开首次进入时的引导流程（语言与外观、权限等）",
   "startAppGuideAction": "启动App引导",
+  "githubStar": "GitHub",
+  "githubStarAction": "去点 Star",
   "gotIt": "知道了",
   "closeDebugTitle": "关闭调试模式",
   "closeDebugMessage": "关闭后将清空所有调试数据（请求历史记录），确定继续？",
@@ -411,7 +410,10 @@
     "installed": "已安装",
     "enabled": "已启用",
     "disabled": "已禁用",
-    "pluginCount": "已安装 {{count}} 个插件"
+    "pluginCount": "已安装 {{count}} 个插件",
+    "commandDisabledTitle": "命令已禁用",
+    "commandDisabledMessage": "「{{plugin}}」尝试执行 {{file}}，但你已在插件设置里关闭它。",
+    "openSettings": "前往设置"
   },
   "extensions": {
     "title": "更多选项",
@@ -447,6 +449,14 @@
           "title": "图片处理",
           "description": "配置图片规范化、安全限制、压缩和模型请求预算。"
         },
+        "retry": {
+          "title": "自动重试",
+          "description": "模型请求因限流、网络波动或服务端错误失败时自动重试，重试间隔会逐步拉长。"
+        },
+        "experimental": {
+          "title": "实验性功能",
+          "description": "仍在调整中的功能，可能随版本变化或被移除。"
+        },
         "tools": {
           "title": "工具加载",
           "description": "选择非核心工具是按需加载，还是每次请求都完整携带。"
@@ -467,6 +477,16 @@
       "enabled": {
         "title": "自动压缩",
         "description": "在上下文接近模型上限时自动整理长对话；关闭后仍可手动压缩。"
+      },
+      "maxRetries": {
+        "title": "重试次数",
+        "description": "单次请求失败后最多自动重试的次数。选「无限重连」会持续重试，直到恢复或你手动停止。",
+        "options": {
+          "3": "3 次",
+          "5": "5 次",
+          "10": "10 次",
+          "unlimited": "无限重连"
+        }
       },
       "reserveTokens": {
         "title": "剩余空间阈值（tokens）",
@@ -1015,6 +1035,10 @@
   "jsonErrorParse": "JSON 解析错误",
   "configFilePath": "配置文件路径",
   "noCustomModels": "暂无自定义模型",
+  "missingApiType": "未设置 API 类型",
+  "providerConfigInvalid": "配置无效",
+  "modelsConfigFileInvalidTitle": "模型配置文件无法加载",
+  "modelsConfigOtherInvalidTitle": "以下服务商配置无效，当前未生效",
   "modelsThinkingGlobal": "全局设置，所有会话立即生效。模型不支持时自动降级。",
   "thinkingOff": "关闭",
   "thinkingMinimal": "极低",
@@ -1167,9 +1191,7 @@
   "webTerminal": "Web 终端",
   "themeTitle": "主题",
   "settings": "设置",
-  "sandboxDescription": "新建会话未单独设置时使用的工具访问范围；不会改变已打开会话",
   "linkOpenTarget": "链接打开方式",
-  "linkOpenTargetDescription": "对话里的链接默认在哪打开；右键链接或按住 ⌘/Ctrl 点击可改用另一种",
   "linkOpenTargetBuiltin": "Atrix 内置浏览器",
   "linkOpenTargetSystem": "系统默认浏览器",
   "sandboxTitle": "默认沙盒状态",
@@ -1194,6 +1216,9 @@
   "unarchive": "取消归档",
   "deleteProject": "删除",
   "archivedSelectAll": "全选",
+  "archivedDeselectAll": "取消全选",
+  "archivedSelectMode": "选择",
+  "archivedSelectDone": "完成",
   "archivedSelectProject": "选择「{{name}}」",
   "archivedSelectedCount": "已选 {{count}} 个",
   "archivedClearSelection": "取消选择",
@@ -1228,6 +1253,8 @@
   "uiThemeDefault": "默认主题",
   "uiThemeDefaultHint": "使用标准桌面界面",
   "uiThemeUnavailable": "尽请期待",
+  "colorThemeDarkOnly": "仅深色",
+  "colorThemeLightOnly": "仅浅色",
   "colorThemes": {
     "mono": "默认",
     "default": "经典",
@@ -1312,7 +1339,7 @@
   "ornamentNoneTitle": "无",
   "ornamentNoneHint": "空着这块位置，页面更清爽。",
   "ornamentViviTitle": "Vivi",
-"ornamentViviHint": "Atrix 的白鼬 Vivi，趴在输入框顶边上，爪子和尾巴垂过边沿。",
+  "ornamentViviHint": "Atrix 的白鼬 Vivi，趴在输入框顶边上，爪子和尾巴垂过边沿。",
   "ornamentMarioTitle": "马里奥",
   "ornamentMarioHint": "一排像素砖块，顶一下中间的问号砖块会蹦出蘑菇。",
   "section_appearance-texture": "纹理",
@@ -1329,8 +1356,11 @@
   "textureDoodleHint": "对话页那层细线图标：密密麻麻的小图案，统一透过一条彩色渐变上色。",
   "newSessionDecorTitle": "新会话页装饰",
   "newSessionDecorHint": "只影响新会话页：装饰件在输入框上方，纹理是整页底衬。",
+  "githubStarPrompt": "显示 GitHub Star 引导",
+  "githubStarPromptHint": "新会话页问候语末尾「给 Atrix 点 Star」的链接",
   "section_appearance-chat-background": "聊天外观",
   "chatAppearanceBackground": "聊天背景",
+  "chatAppearancePreview": "预览",
   "userBubbleShape": "气泡外观",
   "userBubbleColor": "气泡颜色",
   "userBubbleColorCustom": "自定义",
@@ -1363,6 +1393,11 @@
   "chatBackgroundDoodleTitle": "涂鸦",
   "chatBackgroundDoodleHint": "铺满极细线的小图标，整体透一层五颜六色的渐变。",
   "section_appearance-app-icon": "应用图标",
+  "colorThemePicker": {
+    "description": "点一下即可换上。",
+    "viewMore": "查看更多",
+    "close": "关闭"
+  },
   "appIconPicker": {
     "close": "关闭",
     "description": "拖动浏览，点一下就换上。"
@@ -1380,7 +1415,7 @@
   "appIcon_light": "浅色",
   "appIcon_dark": "深色",
   "appIcon_binary": "二进制",
-  "appIcon_ermine": "雪白",
+  "appIcon_ermine": "白鼬",
   "appIcon_router": "柯基",
   "appIcon_researcher": "猫头鹰",
   "appIcon_architect": "狐狸",
@@ -1406,8 +1441,13 @@
   "defaultModelSection": {
     "description": "新会话、定时任务等没有指定模型时使用的模型。",
     "rowTitle": "默认模型",
-    "rowDescription": "用户未选择模型时使用；输入栏里选过的模型优先。",
-    "unset": "未设置"
+    "rowDescription": "为新会话指定模型，或沿用当前会话的模型。你也可以在输入栏为本次会话另选模型。",
+    "unset": "未设置",
+    "noModels": "请先添加或启用一个模型，再设置默认模型。",
+    "followSession": "跟随会话",
+    "followingModel": "跟随会话（{{model}}）",
+    "fallback": "模型 {{unavailable}} 已不可用，新会话将使用 {{model}}。",
+    "noFallback": "模型 {{unavailable}} 已不可用。请先添加或启用一个模型。"
   },
   "section_models-thinking": "思考模式",
   "section_models-transport": "OpenAI Responses 传输方式",
@@ -1424,6 +1464,7 @@
   "section_environment-mirrors": "镜像源",
   "section_storage-overview": "占用概览",
   "section_storage-clean": "清理",
+  "section_storage-worktree-cleanup": "自动清理 worktree",
   "section_storage-largest": "占用最大的对话和项目",
   "section_permissions-system": "系统权限",
   "section_imbridge-basics": "基础",
@@ -1435,9 +1476,10 @@
   "section_appshot-gesture": "触发快捷键",
   "section_appshot-permissions": "权限",
   "section_archived-list": "归档列表",
+  "section_agent-enhancements": "功能增强",
   "section_agent-personalization": "个性化",
   "section_agent-images": "图片",
-  "section_agent-experimental": "扩展功能",
+  "section_experimental-features": "实验性功能",
   "section_agent-runtime": "运行时",
   "section_knowledge-processing": "后台加工",
   "section_knowledge-actions": "手动操作",
@@ -1600,7 +1642,8 @@
     "groups": {
       "conversations": "对话",
       "projects": "项目",
-      "knowledge": "知识库"
+      "knowledge": "知识库",
+      "worktrees": "Worktree"
     },
     "owner": {
       "conversations": "对话",
@@ -1626,6 +1669,11 @@
         "title": "本轮审阅快照",
         "description": "非 Git 项目（如 SVN）为审阅和撤回每轮改动存的快照。清理后上一轮改动不能再撤回，下一轮会重新记录。",
         "confirm": "将删除 {{count}} 个项目的本轮审阅快照，共 {{size}}。这些项目上一轮的改动将不能再撤回，项目文件本身不受影响。"
+      },
+      "worktrees": {
+        "title": "用不着的 worktree",
+        "description": "改动都已在项目目录里、或本来就没有改动的 worktree，以及 Git 已经不认的残留目录。还有改动的会保留，留给你判断。",
+        "confirm": "将删除 {{count}} 个用不着的 worktree，共 {{size}}，在里面运行的会话一起删除。它们的改动都已在项目目录里，或本来就没有改动；分支按规则保留或删除。"
       }
     },
     "assistTitle": "让 Atrix 清理",
@@ -1633,7 +1681,19 @@
     "assistAction": "开始对话",
     "assistNoModel": "需要先配置模型，Atrix 才能帮你清理。",
     "assistSetupModel": "配置模型",
-    "assistMessage": "@skill:vetta-storage-cleanup 帮我看看 Atrix 占用了多少空间，列出可以清理的内容"
+    "assistMessage": "@skill:vetta-storage-cleanup 帮我看看 Atrix 占用了多少空间，列出可以清理的内容",
+    "worktreeCleanup": {
+      "description": "Atrix 建的 worktree 多了会占磁盘。删除前会存成快照，在里面运行过的会话保留，打开时可以恢复。有会话正在运行或已置顶的 worktree 不清理。",
+      "maxKept": "每个仓库最多保留",
+      "maxKeptDescription": "超出的按最近使用时间，从最久没用的开始清理。",
+      "idleDays": "闲置多久后清理",
+      "idleDaysDescription": "按 worktree 里会话最后一条消息或最近一次 git 操作计算。",
+      "unlimited": "不限",
+      "never": "不清理",
+      "count": "{{count}} 个",
+      "days": "{{count}} 天",
+      "saveFailed": "没能保存自动清理设置"
+    }
   },
   "aiAssist": {
     "cta": "让Atrix帮您配置",
@@ -1855,7 +1915,6 @@
   "kbParallelDesc": "文件多时同时开几个 AI 会话并行整理，越大越快但越占用模型额度。",
   "kbParallelN": "{{n}} 个",
   "kbModel": "整理用哪个模型",
-  "kbModelDesc": "整理资料必须指定模型",
   "kbSelectModel": "请选择模型（必选）",
   "kbCloudOnly": "云端",
   "kbTestConnect": "测试连通",
@@ -1867,10 +1926,8 @@
   "kbRetryFailedDesc": "多次整理失败的文件会暂停重试；修好后点这里解除暂停并立即重试。",
   "kbRetryFailedBtn": "重试失败",
   "kbRecords": "整理记录",
-  "kbRecordsDesc": "看看 AI 每次都整理了哪些资料。",
   "kbViewRecords": "查看记录",
   "kbClearWiki": "清空 wiki",
-  "kbClearWikiDesc": "删除已整理的 wiki 笔记和记录（原始资料保留），下次会全部重新整理。",
   "kbClearWikiBtn": "清空 wiki",
   "kbClearWikiTitle": "清空 wiki",
   "kbClearWikiMsg": "将删除所有知识库已整理出的 wiki 笔记和整理记录（原始资料保留）。清空后下次整理会把全部资料重新整理一遍，可能消耗较多模型额度。确定继续？",
@@ -2180,11 +2237,8 @@
   "importToNew": "导入到新设置",
   "skip": "跳过",
   "enableImBridge": "启用 IM 桥接",
-  "enableImBridgeDesc": "随 Atrix 一起运行；完全退出 Atrix 后停止接收消息。",
   "dialogModel": "对话模型",
-  "dialogModelDesc": "IM 桥接回复消息使用的模型；未设置时跟随全局默认模型。",
   "imbAutomationDeliveryChat": "自动化结果接收",
-  "imbAutomationDeliveryChatDesc": "开启「通过 Claw 发送」的自动化会把结果发到这里。第一个与机器人私聊的对话会自动成为接收对话；想改发到别的对话（包括群聊），在那里发 /notify。",
   "imbAutomationDeliveryChatFirstPrivate": "首个私聊",
   "imbAutomationDeliveryChatChosen": "用 /notify 指定的对话",
   "imbAutomationDeliveryChatClear": "清除",
@@ -2265,6 +2319,54 @@
   "feishuUnbindApp": "解绑应用",
   "feishuQrExpired": "二维码已过期，请重新扫码",
   "pleaseBindFeishu": "请先扫码接入飞书机器人",
+  "experimentalCodemode": {
+    "title": "Codemode",
+    "badge": "实验功能",
+    "intro": "开启后，模型可以写一小段 JavaScript，在沙箱里一次调用多个工具，只有脚本的返回结果会回到对话里。",
+    "benefitsTitle": "好处",
+    "benefits": {
+      "roundTrips": "少几轮模型往返，任务更快完成",
+      "context": "中间的工具输出不进入上下文，长任务更省 token",
+      "parallel": "循环和并行调用在一步之内完成"
+    },
+    "costTitle": "代价",
+    "costs": {
+      "quality": "模型要写出正确的 JavaScript，较弱的模型更容易写出失败的脚本",
+      "experimental": "实验性功能，行为可能随版本调整"
+    },
+    "levelsLabel": "调用档位",
+    "levels": {
+      "off": {
+        "label": "关闭",
+        "description": "不向模型提供 Codemode，所有操作都由模型逐个调用工具完成。"
+      },
+      "auto": {
+        "label": "按需",
+        "description": "提供 Codemode，由模型自己判断何时使用，多数时候仍逐个调用工具。适合大多数模型。"
+      },
+      "prefer": {
+        "label": "优先",
+        "description": "提示模型多步骤任务优先写脚本，最省上下文。适合代码能力强的模型，较弱的模型失败会更多。"
+      }
+    },
+    "footnote": "改动从下一轮开始生效。切换档位会让提示缓存重建一次，之后恢复命中。",
+    "close": "关闭"
+  },
+  "tabAbout": "关于 Atrix",
+  "section_about-version": "版本",
+  "section_about-community": "社区与链接",
+  "aboutVersion": "版本 {{version}}",
+  "aboutDiscord": "Discord 社区",
+  "aboutDiscordAction": "加入",
+  "aboutX": "Atrix",
+  "aboutXAction": "关注",
+  "aboutWebsite": "Atrix 官网",
+  "aboutWebsiteAction": "访问",
+  "aboutContributors": "Atrix 的贡献者",
+  "aboutContributorsAction": "查看",
+  "aboutEmail": "Atrix 支持",
+  "aboutEmailAction": "发邮件",
+  "tabExperimental": "实验性功能",
   "tabSshHosts": "SSH 主机",
   "section_ssh-hosts-list": "主机列表",
   "sshHostsDescription": "登记可跑项目的远程主机；Agent 的命令与文件读写会在该主机上进行。",
@@ -2276,6 +2378,48 @@
   "sshRemove": "删除主机",
   "sshRemoveTitle": "删除这台主机？",
   "sshRemoveConfirm": "删除后「{{name}}」将从列表中移除。远端机器上的文件不受影响；如果还有项目放在这台主机上，需要先移除那些项目。",
+  "sshKindSsh": "SSH 主机",
+  "sshKindWsl": "本机 WSL",
+  "sshFieldDistro": "发行版名称",
+  "sshFieldDistroHint": "用 wsl -l -q 里显示的名字，例如 Ubuntu 或 Ubuntu-22.04。",
+  "shellTitle": "命令 Shell",
+  "shellDescription": "Agent 执行命令和内置终端都用这个 shell。",
+  "shellAuto": "自动选择",
+  "shellChange": "更改",
+  "shellChooseTitle": "选择命令 Shell",
+  "shellEmpty": "没有探测到任何可用的 shell。",
+  "shellCustomPath": "自定义路径",
+  "shellCustomPathHint": "路径必须真实存在，否则命令执行会直接报错，而不会悄悄换一个 shell。",
+  "shellSave": "使用",
+  "shellRefresh": "重新探测",
+  "shellPlatform": {
+    "mac": {
+      "autoHint": "Agent 用系统自带的 bash，终端用你的登录 shell（通常是 zsh）。",
+      "chooseDescription": "Agent 执行命令和内置终端都用这里选的 shell。一般用「自动选择」就好；命令要用 zsh 语法，或依赖登录配置里的环境变量时，再指定一个。",
+      "customPathPlaceholder": "/opt/homebrew/bin/bash"
+    },
+    "linux": {
+      "autoHint": "Agent 用系统的 bash，终端用你的登录 shell。",
+      "chooseDescription": "Agent 执行命令和内置终端都用这里选的 shell。一般用「自动选择」就好；命令要用 zsh 语法，或依赖登录配置里的环境变量时，再指定一个。",
+      "customPathPlaceholder": "/usr/bin/zsh"
+    },
+    "windows": {
+      "autoHint": "优先 PowerShell 7，其次 Windows PowerShell，最后 cmd。",
+      "chooseDescription": "Agent 执行命令和内置终端都用这里选的 shell。一般用「自动选择」就好；想用 bash 语法，可以选 Git Bash。",
+      "customPathPlaceholder": "C:\\Program Files\\Git\\bin\\bash.exe"
+    }
+  },
+  "shellHint": {
+    "zsh": "Agent 的命令按 zsh 语法执行，会读 ~/.zprofile，不读 ~/.zshrc。",
+    "bash": "Agent 的命令按 bash 语法执行，会读登录配置（如 ~/.bash_profile），不会直接读 ~/.bashrc。",
+    "windowsPosix": "命令按 bash 语法执行，可以用 && 和 $VAR。"
+  },
+  "wslDistroLabel": "发行版",
+  "wslDistroPlaceholder": "Ubuntu",
+  "wslDistroHint": "从本机已安装的发行版中选择。",
+  "wslDistroShowInternal": "显示容器运行时创建的发行版",
+  "wslDistroNone": "本机没有安装任何 WSL 发行版。",
+  "wslDistroRefresh": "刷新列表",
   "sshFieldLabel": "显示名称",
   "sshFieldHost": "主机地址",
   "sshFieldHostHint": "IP、域名，或 ~/.ssh/config 里的别名。",
@@ -2286,6 +2430,18 @@
   "sshFieldPort": "端口",
   "sshFieldIdentityFile": "私钥文件",
   "sshFieldIdentityFileHint": "留空则交给 ssh-agent 与 OpenSSH 的默认身份。",
+  "sshIdentityFileDialogTitle": "选择私钥文件",
+  "sshIdentityFilePick": "选择文件",
+  "sshIdentityFileFilterPrivateKey": "私钥文件",
+  "sshIdentityFileFilterAll": "所有文件",
+  "sshIdentityFileChecking": "正在检查私钥…",
+  "sshIdentityFileOk": "将使用 {{path}}",
+  "sshIdentityFileWarningPermissions": "私钥权限过宽，其他用户也可以读取；OpenSSH 可能拒绝使用，建议执行 chmod 600。",
+  "sshIdentityFileErrorEmpty": "请填写私钥路径，或留空使用默认身份。",
+  "sshIdentityFileErrorInvalid": "私钥路径无效。",
+  "sshIdentityFileErrorNotFound": "找不到该私钥文件。",
+  "sshIdentityFileErrorNotAFile": "该路径不是文件。",
+  "sshIdentityFileErrorUnreadable": "无法读取该私钥文件。",
   "sshAuthKey": "私钥",
   "sshAuthPassword": "密码",
   "sshFieldPassword": "登录密码",
@@ -2313,6 +2469,11 @@
   "sshPromptReject": "取消连接",
   "section_remote-devices": "已配对的手机",
   "section_remote-cloud": "外网访问",
+  "navGroupApp": "应用",
+  "navGroupAgent": "Agent",
+  "navGroupConnection": "连接",
+  "navGroupData": "数据与系统",
+  "navSearch": "搜索",
   "tabUsage": "用量",
   "section_usage-overview": "概览",
   "section_usage-trend": "用量趋势",
@@ -2418,7 +2579,7 @@
       "modelCount": "{{count}} 个",
       "modelList": "模型",
       "issued": "出票日",
-      "footer": "ATRIX · TOKEN PASS",
+      "footer": "VETTA · TOKEN PASS",
       "date": "DATE",
       "total": "TOTAL",
       "today": "TODAY",

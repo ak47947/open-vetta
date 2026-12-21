@@ -22,6 +22,7 @@ import { useModelCatalogSync } from "../shared/hooks/useModelCatalogSync";
 import { useNarrowScreen } from "../shared/hooks/useNarrowScreen";
 import { usePendingInteractionsSync } from "../shared/hooks/usePendingInteractionsSync";
 import { useRunningSessionsSync } from "../shared/hooks/useRunningSessionsSync";
+import { useSessionArchivesSync } from "../shared/hooks/useSessionArchivesSync";
 import { useSessionPinsSync } from "../shared/hooks/useSessionPinsSync";
 import { useGlobalShortcuts } from "../shared/hooks/useShortcuts";
 import { useUpdaterInit } from "../shared/hooks/useUpdaterInit";
@@ -122,8 +123,9 @@ export function useRootLayoutModel(): RootLayoutModel {
 	useAttentionSessionsSync();
 	// 同上：侧栏的「等你处理」标记也以主进程为真值，挂在会被卸载的侧栏上会漏事件。
 	usePendingInteractionsSync();
-	// 会话置顶以主进程为准（手机也会改它），同理挂在根部。
+	// 会话置顶与归档以主进程为准（手机也会同步），同理挂在根部。
 	useSessionPinsSync();
+	useSessionArchivesSync();
 	// 队列的出队/续发已收归主进程 kernel（ADR-0060）：followUp 在 turn 自然停止点
 	// 接力消费，renderer 不再需要全局出队调度器。
 	// 会话打开/发送的唯一挂载点。ChatPage 与新会话页走模块级 ref，避免再挂一份。
@@ -199,7 +201,9 @@ export function useRootLayoutModel(): RootLayoutModel {
 			(state.selected !== MAIN_SPACE || state.locations[MAIN_SPACE])
 		) {
 			setSessionRestoreState("restoring");
-			void switchSpace(state.selected, true).finally(() => setSessionRestoreState("complete"));
+			void switchSpace(state.selected, { force: true, skipPaintBarrier: true }).finally(() =>
+				setSessionRestoreState("complete"),
+			);
 			return;
 		}
 		if (activeSession || pendingSessionCreation || pendingSessionOpen || !lastActiveSession) {
@@ -207,7 +211,7 @@ export function useRootLayoutModel(): RootLayoutModel {
 			return;
 		}
 		setSessionRestoreState("restoring");
-		void openSession(lastActiveSession.cwd, lastActiveSession.sessionPath)
+		void openSession(lastActiveSession.cwd, lastActiveSession.sessionPath, undefined, { quietMissingSession: true })
 			.catch((error: unknown) => {
 				console.warn("[RootLayout] restore active session failed", error);
 				setActiveSession(null);

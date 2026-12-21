@@ -325,6 +325,7 @@ describe("conversation feed", () => {
 				turnEnded("conversation.turn.completed", "t1", 20),
 			),
 		);
+		expect(live.items[0]).toMatchObject({ id: "u1", entryId: undefined });
 		const keys = live.items.map(conversationItemRenderKey);
 		const durable = fullHistoryToChat([
 			{
@@ -350,6 +351,18 @@ describe("conversation feed", () => {
 		expect(state.items[1]?.kind === "agent" && state.items[1].blocks).toEqual(
 			live.items[1]?.kind === "agent" && live.items[1].blocks,
 		);
+	});
+
+	it("stores the durable entryId carried on conversation.message.appended", () => {
+		const live = reduce(
+			freshFeed(),
+			{ type: "user.sent", message: optimisticUser("u1", "hi") },
+			events(turnStarted("t1", 10), {
+				...userAppended("t1", "u1", "hi", 11),
+				entryId: "event-2",
+			} as SessionEvent),
+		);
+		expect(live.items[0]).toMatchObject({ id: "u1", entryId: "event-2", deliveryPhase: "completed" });
 	});
 
 	it("ignores history responses older than the snapshot it applied", () => {
@@ -800,6 +813,27 @@ describe("conversation feed", () => {
 			{ id: "u1", kind: "user", text: "go" },
 			{ id: "assistant:t1:1", kind: "agent", phase: "streaming", blocks: ["text:reply"] },
 		]);
+	});
+
+	it("shows one error card when history and the live feed classify the same failure differently", () => {
+		const reply = (error: Record<string, unknown>) =>
+			({
+				id: "assistant:t1:0",
+				kind: "agent",
+				phase: "failed",
+				text: "",
+				blocks: [{ type: "error", id: "assistant:t1:0:error:0", text: "Service Unavailable", ...error }],
+			}) as unknown as ChatConversationItem;
+		// Live carries the provider status code; a partial history has no Turn identity or status code.
+		const live = {
+			...freshFeed(),
+			items: [reply({ turnId: "t1", kind: "server", details: { origin: "provider", statusCode: 503 } })],
+		};
+
+		const state = reduce(live, { type: "history.loaded", items: [reply({ kind: "unknown" })], revision: 1 });
+
+		const agent = state.items[0] as Extract<ChatConversationItem, { readonly kind: "agent" }>;
+		expect(agent.blocks).toEqual([expect.objectContaining({ type: "error", kind: "server" })]);
 	});
 
 	it("keeps the editor snapshot of a visible send once history confirms it", () => {

@@ -1,3 +1,4 @@
+import { measuresPromptContext } from "@vetta/ai";
 import type { ContextCompositionReport } from "../context-composition/contracts.js";
 import type { ConversationDocument } from "../conversation/index.js";
 import type { RuntimeDocumentParticipant } from "../runtime-host/runtime-document-participant.js";
@@ -45,6 +46,8 @@ export class RuntimeContextUsageTracker
 	async observe(event: StoredSessionEvent, _signal?: AbortSignal): Promise<void> {
 		if (event.type !== "message.appended" || event.message.role !== "assistant") return;
 		if (event.message.stopReason === "aborted" || event.message.stopReason === "error") return;
+		// Placeholder usage does not measure the context, so the current estimate stands.
+		if (!measuresPromptContext(event.message)) return;
 		const usage = event.message.usage;
 		this.tokens = normalizeTokenCount(
 			usage.totalTokens || usage.input + usage.output + usage.cacheRead + usage.cacheWrite,

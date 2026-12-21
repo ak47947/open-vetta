@@ -1,5 +1,9 @@
 import type { IpcRenderer, IpcRendererEvent, WebUtils } from "electron";
-import { PERSIST_IMAGE_FILES_CHANNEL } from "../../shared/image-cache.js";
+import {
+	PERSIST_IMAGE_FILES_CHANNEL,
+	PERSIST_PASTED_TEXT_CHANNEL,
+	STAGE_LOCAL_ATTACHMENTS_CHANNEL,
+} from "../../shared/image-cache.js";
 import { PROJECTS_CHANNELS } from "../../shared/projects-ipc.js";
 import type { DesktopApi } from "../api.js";
 import type { DesktopThemeChangeRequest } from "../api-types/theme.js";
@@ -37,6 +41,7 @@ export function createSystemApi(
 			selectFolders: () => ipc.invoke("vetta:dialog:select-folders"),
 			selectImages: () => ipc.invoke("vetta:dialog:select-images"),
 			selectFiles: (defaultPath) => ipc.invoke("vetta:dialog:select-files", defaultPath),
+			selectFile: (options) => ipc.invoke("vetta:dialog:select-file", options),
 			openFileContents: (options) => ipc.invoke("vetta:dialog:open-file-contents", options),
 			saveHtml: (defaultFileName, content) => ipc.invoke("vetta:dialog:save-html", defaultFileName, content),
 			saveData: (defaultFileName, content, encoding, options) =>
@@ -58,6 +63,9 @@ export function createSystemApi(
 				);
 				return ipc.invoke(PERSIST_IMAGE_FILES_CHANNEL, sessionId, images);
 			},
+			persistPastedText: (sessionId, id, text) => ipc.invoke(PERSIST_PASTED_TEXT_CHANNEL, sessionId, id, text),
+			stageLocalAttachments: (sessionId, paths) =>
+				ipc.invoke(STAGE_LOCAL_ATTACHMENTS_CHANNEL, sessionId, [...paths]),
 		},
 		theme: {
 			set: (mode) => ipc.invoke("vetta:theme:set", mode),
@@ -200,8 +208,8 @@ export function createSystemApi(
 		models: {
 			get: () => ipc.invoke("vetta:models:get"),
 			set: (config) => ipc.invoke("vetta:models:set", config),
+			getDiagnostics: () => ipc.invoke("vetta:models:get-diagnostics"),
 			copyApiKey: (providerId) => ipc.invoke("vetta:models:copy-api-key", providerId),
-			fetchRemote: () => ipc.invoke("vetta:models:fetch-remote"),
 			listPresets: () => ipc.invoke("vetta:models:list-presets"),
 			takeMagpieHandoverNotice: () => ipc.invoke("vetta:models:take-magpie-handover-notice"),
 			refreshPresetModels: (providerId, apiKey, baseUrl) =>
@@ -241,6 +249,10 @@ export function createSystemApi(
 			reinstall: (type) => ipc.invoke("vetta:runtimes:reinstall", type),
 			redetect: () => ipc.invoke("vetta:runtimes:redetect"),
 			installGit: () => ipc.invoke("vetta:runtimes:install-git"),
+			listShellCandidates: () => ipc.invoke("vetta:runtimes:list-shell-candidates"),
+			probeShellVersions: (paths) => ipc.invoke("vetta:runtimes:probe-shell-versions", paths),
+			getShellPath: () => ipc.invoke("vetta:runtimes:get-shell-path"),
+			setShellPath: (path) => ipc.invoke("vetta:runtimes:set-shell-path", path),
 		},
 		settings: {
 			getModelTransport: () => ipc.invoke("vetta:settings:get-model-transport"),

@@ -267,34 +267,25 @@ export {
 	MessageListFooterWaiting,
 } from "./MessageListFooterView";
 export type {
-	MessageSelectionContextMenuViewLabels,
-	MessageSelectionContextMenuViewProps,
-} from "./MessageSelectionContextMenuView";
-export { MessageSelectionContextMenuView } from "./MessageSelectionContextMenuView";
-export type {
 	MessageTimelineButtonProps,
 	MessageTimelinePrimitiveProps,
 	MessageTimelineTickProps,
 } from "./MessageTimelineView";
 export {
 	MessageTimeline,
-	MessageTimelineBody,
-	MessageTimelineClose,
-	MessageTimelineCount,
 	MessageTimelineEmpty,
 	MessageTimelineEntry,
 	MessageTimelineEntryMatch,
+	MessageTimelineEntryNumber,
 	MessageTimelineEntryPreview,
+	MessageTimelineEntryText,
 	MessageTimelineNavigation,
-	MessageTimelinePanel,
-	MessageTimelinePanelHeader,
-	MessageTimelinePanelHeading,
-	MessageTimelinePanelPositioner,
 	MessageTimelineRail,
 	MessageTimelineRoot,
+	MessageTimelineSearch,
+	MessageTimelineSearchInput,
 	MessageTimelineTick,
 	MessageTimelineTickPreview,
-	MessageTimelineTitle,
 	MessageTimelineTrigger,
 } from "./MessageTimelineView";
 export type { MessageRootProps, MessageTextProps } from "./MessageView";

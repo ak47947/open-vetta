@@ -14,8 +14,9 @@ import type { SpaceIcon } from "@shared/store/spaces";
 import { Button } from "@vetta-org/ui/button";
 import { ButtonGroup, ButtonGroupItem } from "@vetta-org/ui/button-group";
 import { useNavigate } from "@tanstack/react-router";
-import { RunningPulseDot, WaitingPulseBadge } from "@vetta-org/theme-ui/sidebar";
-import { chromeButtonGroupVariant, VettaKbd } from "@vetta-org/theme-ui/shared";
+import { RunningPulseDot } from "@vetta-org/theme-ui/sidebar/RunningPulseDot";
+import { WaitingPulseBadge } from "@vetta-org/theme-ui/sidebar/WaitingPulseBadge";
+import { VettaKbd } from "@vetta-org/theme-ui/shared/VettaKbd";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -82,7 +83,7 @@ export function SpaceSwitcher(): JSX.Element {
 	}
 	return (
 		<div ref={row} className="flex min-w-0 flex-1 items-center">
-			<ButtonGroup blur={false} variant={chromeButtonGroupVariant} aria-label={t("spaces.settingsTitle")}>
+			<ButtonGroup blur={false} data-chrome-group aria-label={t("spaces.settingsTitle")}>
 				<ButtonGroupItem
 					active={state.selected === MAIN_SPACE}
 					aria-pressed={state.selected === MAIN_SPACE}
@@ -231,11 +232,11 @@ function SpaceGlyphWithStatus({ spaceId, icon }: { spaceId: string; icon: SpaceI
 /** 「更多」按钮：被收纳的空间里有人在等 / 在跑时同样点灯。 */
 function MoreDots({ hiddenStatus }: { hiddenStatus: SpaceStatus }): JSX.Element {
 	if (hiddenStatus === "idle") {
-		return <span aria-hidden="true" className="icon-[solar--menu-dots-linear] size-4" />;
+		return <span aria-hidden="true" className="icon-[solar--menu-dots-bold] size-4" />;
 	}
 	return (
 		<span className="relative flex items-center justify-center">
-			<span aria-hidden="true" className="icon-[solar--menu-dots-linear] size-4" />
+			<span aria-hidden="true" className="icon-[solar--menu-dots-bold] size-4" />
 			{hiddenStatus === "waiting" ? <WaitingPulseBadge /> : <RunningPulseDot />}
 		</span>
 	);

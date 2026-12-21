@@ -10,6 +10,7 @@ export const SETTINGS_TAB_LOADERS = {
 	appearance: async () => ({ default: (await import("./AppearanceSettings")).AppearanceSettings }),
 	appshot: async () => ({ default: (await import("./AppshotSettings")).AppshotSettings }),
 	archive: async () => ({ default: (await import("./ArchivedProjectsSettings")).ArchivedProjectsSettings }),
+	experimental: async () => ({ default: (await import("./ExperimentalSettings")).ExperimentalSettings }),
 	extensions: async () => ({ default: (await import("./ExtensionsSettings")).ExtensionsSettings }),
 	environment: async () => ({ default: (await import("./EnvironmentSettings")).EnvironmentSettings }),
 	launcher: async () => ({ default: (await import("./LauncherSettings")).LauncherSettings }),
@@ -24,6 +25,7 @@ export const SETTINGS_TAB_LOADERS = {
 	spaces: async () => ({ default: (await import("./SpacesSettings")).SpacesSettings }),
 	storage: async () => ({ default: (await import("./StorageSettings")).StorageSettings }),
 	shortcuts: async () => ({ default: (await import("./ShortcutsSettings")).ShortcutsSettings }),
+	about: async () => ({ default: (await import("./AboutSettings")).AboutSettings }),
 	webhook: async () => ({ default: (await import("./WebhookSettings")).WebhookSettings }),
 } satisfies Record<Exclude<SettingsTab, "mcp">, SettingsTabLoader>;
 

@@ -26,6 +26,7 @@
 		"intro": {
 			"subtitle": "Workspaces group your sidebar. Keep projects and sessions apart by what you're working on — the sidebar shows only the current workspace, so other work stays out of the way.",
 			"title": "How it works",
+			"guide": "How to use",
 			"listTitle": "Your workspaces",
 			"group": {
 				"title": "Group by what you're working on",
@@ -172,6 +173,9 @@
 			"new": "New team",
 			"empty": "No teams yet; click to create one"
 		},
+		"archived": {
+			"title": "Archived"
+		},
 		"session": {
 			"forkedTooltip": "Forked from another session",
 			"untitledTeam": "New team conversation"
@@ -190,7 +194,10 @@
 			"clearClawTitle": "Clear Claw records",
 			"clearClawMessage": "This will delete {{count}} Claw record(s) while keeping artifacts. This cannot be undone.",
 			"clearConfirm": "Clear",
-			"deleteBoundSessionHint": "The automation \"{{task}}\" runs in this session. Deleting it pauses that automation until you pick another session."
+			"deleteBoundSessionHint": "The automation \"{{task}}\" runs in this session. Deleting it pauses that automation until you pick another session.",
+			"deleteWorktree": "Also remove the worktree ({{branch}})",
+			"deleteWorktreeDirty": "Also remove the worktree ({{branch}}); its uncommitted changes will be lost",
+			"deleteWorktreeFailed": "Couldn't remove the worktree"
 		},
 		"time": {
 			"justNow": "now",
@@ -269,6 +276,8 @@
 		"rename": "Rename",
 		"pin": "Pin conversation",
 		"unpin": "Unpin",
+		"archive": "Archive",
+		"unarchive": "Unarchive",
 		"openArtifactDir": "Open artifact folder",
 		"delete": "Delete",
 		"tags": {
@@ -276,7 +285,9 @@
 			"new": "New tag…",
 			"manage": "Manage tags…"
 		},
-		"createAutomation": "Create automation from this session"
+		"createAutomation": "Create automation from this session",
+		"moveToWorktree": "Move to new worktree",
+		"moveToProject": "Move back to project directory"
 	},
 	"tagEditor": {
 		"createTitle": "New tag",
@@ -349,7 +360,21 @@
 		"emptyFileTitle": "No {{file}} yet",
 		"emptyFileHint": "Switch to edit mode to create and save instructions.",
 		"startEditing": "Start writing",
-		"quickSave": "Quick save"
+		"quickSave": "Quick save",
+		"worktrees": {
+			"title": "Worktrees",
+			"create": "New worktree",
+			"createDescription": "Created now, in the repository's .vetta/worktrees.",
+			"empty": "No worktrees yet. Create one so a session can work in its own directory, apart from the project directory.",
+			"changed": "{{count}} uncommitted files",
+			"clean": "No uncommitted changes",
+			"ahead": "{{count}} commits ahead",
+			"sessions": "{{count}} sessions",
+			"external": "Created outside Atrix",
+			"newSession": "New session here",
+			"more": "More actions",
+			"created": "Created worktree {{branch}}"
+		}
 	},
 	"exportDialog": {
 		"title": "Export project",

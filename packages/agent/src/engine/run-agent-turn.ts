@@ -5,6 +5,7 @@ import {
 	getAIErrorDetails,
 	isAIError,
 	type Message,
+	toProtocolAssistantMessage,
 } from "@vetta/ai";
 import { validateAgentRunLimits } from "./limits.js";
 import { executeRuntimeToolCalls } from "./tool-executor.js";
@@ -207,6 +208,7 @@ async function executeRun(
 					policy: request.toolPolicy,
 					emit,
 					takeSteeringMessages: request.takeSteeringMessages,
+					hasPendingSteering: request.hasPendingSteering,
 				}),
 				signal,
 			);
@@ -305,7 +307,7 @@ async function consumeModelResponse(
 		]);
 		if (salvaged?.status === "fulfilled") return { message: salvaged.value };
 		if (lastPartial && lastPartial.content.length > 0) {
-			return { message: { ...lastPartial, stopReason: "aborted" as const } };
+			return { message: { ...toProtocolAssistantMessage(lastPartial), stopReason: "aborted" as const } };
 		}
 		throw error;
 	}

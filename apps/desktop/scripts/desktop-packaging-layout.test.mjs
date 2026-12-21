@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import {
 	DESKTOP_BUILD_OUTPUTS,
+	DESKTOP_MAIN_REQUIRED_OUTPUTS,
 	DESKTOP_REQUIRED_SOURCE_FILES,
+	findMissingMainOutputs,
 	VETTA_PLUGIN_FILE_ASSOCIATION,
 } from "./desktop-packaging-layout.mjs";
 import { LINUX_ARTIFACT_NAME, LINUX_PACKAGE_METADATA, linuxArtifactFileNames } from "./linux-packaging-contract.mjs";
@@ -18,6 +21,7 @@ test("production build outputs have stable staging destinations", () => {
 			{ source: "dist/main", target: "main" },
 			{ source: "dist/preload", target: "preload" },
 			{ source: "dist/renderer", target: "renderer" },
+			{ source: "dist/plugin-view-host", target: "plugin-view-host" },
 			{ source: "dist/ocr-preload", target: "ocr-preload" },
 			{ source: "dist/ocr-runner", target: "ocr-runner" },
 		],
@@ -49,4 +53,22 @@ test("Linux deb and rpm artifacts carry the Atrix product name", () => {
 	assert.equal(LINUX_PACKAGE_METADATA.author.name, "Atrix");
 	assert.equal(LINUX_PACKAGE_METADATA.vendor, "Atrix");
 	assert.ok(LINUX_PACKAGE_METADATA.maintainer.startsWith("Atrix <"));
+});
+
+test("a main output without the codemode worker or wasm is reported", () => {
+	const dir = mkdtempSync(join(tmpdir(), "vetta-main-output-"));
+	try {
+		assert.deepEqual(findMissingMainOutputs(dir), [...DESKTOP_MAIN_REQUIRED_OUTPUTS]);
+		writeFileSync(join(dir, "codemode-worker.js"), "");
+		assert.deepEqual(findMissingMainOutputs(dir), ["quickjs.wasm"]);
+		writeFileSync(join(dir, "quickjs.wasm"), "");
+		assert.deepEqual(findMissingMainOutputs(dir), []);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
+
+test("the codemode asset names the runtime resolves are the ones the pack step requires", () => {
+	const source = readFileSync(join(desktopRoot, "src/main/agent-runtime/codemode-assets.ts"), "utf8");
+	for (const fileName of DESKTOP_MAIN_REQUIRED_OUTPUTS) assert.ok(source.includes(`"${fileName}"`), fileName);
 });

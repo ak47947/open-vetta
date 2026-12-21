@@ -59,6 +59,11 @@ export interface TeamChatViewModel {
 	readonly canSend: boolean;
 	readonly workspace: ActivityWorkspace | null;
 	/**
+	 * 团队所在项目的 cwd，远程项目是 `ssh://` URI；还没选项目时为 null。
+	 * 附加本机文件时据此决定要不要先复制进会话缓存。
+	 */
+	readonly projectCwd: string | null;
+	/**
 	 * Conversation scenario the activity panel plugin tabs are filtered by. Team sessions never
 	 * touch the global scenario atom, so the scenario travels with the view model.
 	 */
@@ -98,6 +103,7 @@ export type TeamComposerViewModel = Pick<
 	| "labels"
 	| "leaderMemberId"
 	| "memberRuntimeIds"
+	| "projectCwd"
 	| "members"
 	| "modelKey"
 	| "reasoning"
@@ -1005,7 +1011,12 @@ function projectLegacySnapshotMessages(snapshot: DesktopTeamSessionSnapshot): Ch
 				id: `${record.id}:error`,
 				turnId: record.turnId,
 				text: record.message.errorMessage,
-				kind: classifyChatError(record.message.errorMessage),
+				kind: classifyChatError(
+					record.message.errorMessage,
+					record.message.failure
+						? { origin: "provider", statusCode: record.message.failure.statusCode }
+						: undefined,
+				),
 			});
 		}
 		const normalized =

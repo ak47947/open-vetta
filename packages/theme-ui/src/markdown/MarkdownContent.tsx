@@ -46,10 +46,11 @@ import type { HastElement } from "./nodes";
 import { useMarkdownDefinition } from "./definition";
 import type { MarkdownDefinition } from "./definition";
 import { splitStableMarkdownBlocks } from "./stable-blocks";
+import { exceedsMarkdownParseBudget } from "./render-budget";
 
-/** 文件 / 链接 badge 的公共样式：半透明主题色底 + 主题色描边与文字。 */
+/** 文件 / 链接 badge 的公共样式：半透明主题色底与主题文字，不加边框。 */
 const LINK_BADGE_CLASS =
-	"inline-flex max-w-full items-center gap-1 rounded-md border border-primary/25 bg-primary/10 px-1.5 py-px align-middle text-[13px] font-medium text-primary no-underline transition-colors hover:bg-primary/20";
+	"inline-flex max-w-full items-center gap-1 rounded-md bg-primary/10 px-1.5 py-px align-middle text-[13px] font-medium text-primary no-underline transition-colors hover:bg-primary/20";
 
 const remarkPlugins = [remarkGfm, ...richRemarkPlugins];
 
@@ -156,15 +157,23 @@ const MarkdownDocumentContent = memo(function MarkdownDocumentContent({
 	);
 });
 
+/** 纯文本退路与正文同一排版：内容照旧可读、可复制，只是不再经过 markdown。 */
+const PLAIN_TEXT_CLASS = "my-1.5 whitespace-pre-wrap text-[14px] leading-[1.6] text-foreground";
+
 /**
  * 解析或渲染失败只退回这一块的纯文本：没有这层边界，一条回复出错就会冒泡到路由，
  * 整个会话页变空，且历史里存着这条回复，重开会话也打不开。文本一变就重试。
+ *
+ * 超出解析预算的正文直接按纯文本渲染：一次整篇解析会把主线程锁住，界面在消息
+ * 发出去之前就已经卡死，见 `render-budget.ts`。
  */
 const MarkdownDocument = memo(function MarkdownDocument(props: MarkdownDocumentProps): JSX.Element {
+	const plain = useMemo(() => exceedsMarkdownParseBudget(props.text), [props.text]);
+	if (plain) return <p className={PLAIN_TEXT_CLASS}>{props.text}</p>;
 	return (
 		<PreviewErrorBoundary
 			resetKey={props.text}
-			fallback={<p className="my-1.5 whitespace-pre-wrap text-[14px] leading-[1.6] text-foreground">{props.text}</p>}
+			fallback={<p className={PLAIN_TEXT_CLASS}>{props.text}</p>}
 		>
 			<MarkdownDocumentContent {...props} />
 		</PreviewErrorBoundary>
@@ -343,7 +352,7 @@ export const MarkdownContent = memo(function MarkdownContent({
 				return typeof source === "string" ? <SvgPreview source={source} label={rich.svg} failed={rich.failed} live /> : null;
 			},
 			em: ({ children }) => <em className="italic">{children}</em>,
-			// 行内 token：与输入框里的胶囊同款（半透明主题色底 + 描边，align-middle 对齐正文）。
+			// 行内 token：与输入框里的胶囊同款（半透明主题色底，align-middle 对齐正文）。
 			[INLINE_TOKEN_TAG]: ({ node }: { node?: HastElement }) => {
 				const properties = node?.properties ?? {};
 				const kind = String(properties["data-token-kind"] ?? "");

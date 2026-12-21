@@ -113,6 +113,8 @@ const EXPLICIT_SOURCE_TESTS = new Map([
 		"apps/desktop/src/main/plugins/plugin-protocol.ts",
 		desktopTests("src/main/plugins/plugin-protocol-contract.test.ts"),
 	],
+	// official.ts 只导出官方插件 API 的类型，Vitest 依赖图看不到类型断言；由公共 API 测试覆盖。
+	["packages/plugins/plugin-sdk/src/official.ts", { workspaceKey: "plugin-sdk", tests: ["test/public-api.test.ts"] }],
 	// `edit` 的锚点模式由内容定位取代（ADR-0157）：这两个源文件与其测试已删除，行为由新测试覆盖。
 	...[
 		"packages/runtime-node/src/coding/shared/anchors.ts",
@@ -149,6 +151,11 @@ const EXPLICIT_SOURCE_TESTS = new Map([
 	["packages/ui/src/dropdown-menu.tsx", desktopTests(MODEL_SELECTOR_VIEW_TEST)],
 	["packages/theme-ui/src/chat/ModelSelectorView.tsx", desktopTests(MODEL_SELECTOR_VIEW_TEST)],
 	["packages/theme-ui/src/chat/index.ts", desktopTests(MODEL_SELECTOR_VIEW_TEST)],
+	// 相对时间标签由桌面包装层传入界面语言；测试既断言 theme-ui 的公共函数，也渲染包装组件。
+	[
+		"packages/theme-ui/src/chat/MessageActions.tsx",
+		desktopTests("src/renderer/domains/conversation/components/message-list/RelativeTimeLabel.i18n.test.tsx"),
+	],
 	[
 		"packages/theme-ui/src/overlays/UpdateCheckerView.tsx",
 		desktopTests("src/renderer/shared/components/UpdateChecker.test.tsx"),
@@ -157,11 +164,23 @@ const EXPLICIT_SOURCE_TESTS = new Map([
 		"packages/theme-ui/src/settings/ModelsFetchedModelsDrawerView.tsx",
 		desktopTests("src/renderer/domains/settings/components/ModelsFetchedModelsDrawer.test.tsx"),
 	],
+	// 设置侧栏分组/图标由桌面测试以真实组件渲染与交互。
+	[
+		"packages/theme-ui/src/settings/SettingsSidebarView.tsx",
+		desktopTests("src/renderer/domains/settings/components/SettingsSidebar.test.tsx"),
+	],
+	// 页头模型字段是类型合同，行为落在设置子页写页头的测试里。
+	[
+		"packages/theme-sdk/src/app-shell/types.ts",
+		desktopTests("src/renderer/domains/settings/components/useSettingsPageHeader.test.tsx"),
+	],
 	// 设置包 barrel 新增的导出由这个桌面测试从 `@vetta-org/theme-ui/settings` 消费。
 	[
 		"packages/theme-ui/src/settings/index.ts",
 		desktopTests("src/renderer/domains/settings/components/ModelsFetchedModelsDrawer.test.tsx"),
 	],
+	// 技能导入处理器此前没有任何测试；该测试用真实压缩包走完整的导入处理器，由它兜底。
+	["apps/desktop/src/main/ipc/skills.ts", desktopTests("src/main/ipc/skills-import-i18n.test.ts")],
 ]);
 
 function workspaceForFile(file) {

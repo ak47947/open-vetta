@@ -23,6 +23,7 @@ import type {
 import { FS_READ_TEXT_PREVIEW_CHANNEL } from "../../preload/fs-types.js";
 import { isRemoteMcpServer } from "../../shared/mcp-server-kind.js";
 import { normalizeNotificationPreferences } from "../../shared/notification-preferences.js";
+import { normalizeWorktreeCleanup } from "../../shared/worktrees-ipc.js";
 import {
 	type AppshotConfig,
 	type AppshotGesture,
@@ -75,6 +76,7 @@ import { getDesktopMcpSetupLoginService } from "../mcp/mcp-setup-login-service.j
 import { getDesktopMcpToolsService, listDesktopReferenceableMcpServers } from "../mcp/mcp-tools-service.js";
 import { fetchProviderModels } from "../models/fetch-models.js";
 import { lookupModelMetadata } from "../models/lookup-model-metadata.js";
+import { getDesktopModelsDiagnostics } from "../models/model-diagnostics.js";
 import { getDesktopModelSettingsService, onDesktopModelSettingsChanged } from "../models/model-settings-host.js";
 import type { ModelsConfig } from "../models/model-settings-service.js";
 import { probeModelProvider } from "../models/probe.js";
@@ -154,6 +156,7 @@ const CHANNELS = {
 	CONFIG_SET: "vetta:config:set",
 	MODELS_GET: "vetta:models:get",
 	MODELS_SET: "vetta:models:set",
+	MODELS_GET_DIAGNOSTICS: "vetta:models:get-diagnostics",
 	MODELS_COPY_API_KEY: "vetta:models:copy-api-key",
 	MODELS_PROBE: "vetta:models:probe",
 	MODELS_FETCH_PROVIDER_MODELS: "vetta:models:fetch-provider-models",
@@ -193,6 +196,20 @@ function readIncludeDirectories(options: unknown): boolean {
 }
 
 export { allowProjectRoot, assertPathReadableForPreview } from "../filesystem/filesystem-service.js";
+
+/**
+ * 进程级远端目录监听表。
+ *
+ * 与 `disposeAllTerminals()` 同理：`before-quit` 经 `preventDefault() → 清理 → app.exit(0)`
+ * 退出，不会触发窗口 `closed` 与 `teardownFs`，必须在退出清理里显式停掉所有远端轮询与订阅，
+ * 避免清理期间继续对已关闭的 SSH 连接发起探测。
+ */
+const activeRemoteWatchers = new Map<string, { stop: () => void; count: number }>();
+
+export function disposeAllRemoteDirectoryWatchers(): void {
+	for (const entry of activeRemoteWatchers.values()) entry.stop();
+	activeRemoteWatchers.clear();
+}
 
 export function registerFsIpc(): () => void {
 	const mcp = getDesktopMcpSettingsService();
@@ -348,7 +365,7 @@ export function registerFsIpc(): () => void {
 	// same directory. Only close the underlying watcher when the last releases it.
 	const watchers = new Map<string, { watcher: FSWatcher; count: number }>();
 	const debounceTimers = new Map<string, ReturnType<typeof setTimeout>>();
-	const remoteWatchers = new Map<string, { stop: () => void; count: number }>();
+	const remoteWatchers = activeRemoteWatchers;
 
 	function broadcastDirChanged(dirPath: string): void {
 		for (const win of BrowserWindow.getAllWindows()) {
@@ -513,6 +530,10 @@ export function registerFsIpc(): () => void {
 						: current.appshot,
 				// 补丁省略 password 即沿用已存口令，渲染层不必回传明文。
 				proxy: patch.proxy !== undefined ? mergeProxyConfigPatch(current.proxy, patch.proxy) : current.proxy,
+				worktreeCleanup:
+					patch.worktreeCleanup !== undefined
+						? normalizeWorktreeCleanup({ ...current.worktreeCleanup, ...patch.worktreeCleanup })
+						: current.worktreeCleanup,
 			}),
 		);
 		// Allow all known roots for file operations
@@ -535,6 +556,8 @@ export function registerFsIpc(): () => void {
 		if (typeof config !== "object" || config === null) throw new Error("Invalid models config");
 		await models.replaceConfig(config as ModelsConfig);
 	});
+
+	ipcMain.handle(CHANNELS.MODELS_GET_DIAGNOSTICS, () => getDesktopModelsDiagnostics());
 
 	ipcMain.handle(CHANNELS.MODELS_COPY_API_KEY, async (_event, providerId: unknown): Promise<boolean> => {
 		assertNonEmptyString(providerId, "providerId");
@@ -683,6 +706,7 @@ export function registerFsIpc(): () => void {
 		// Close all directory watchers
 		for (const entry of watchers.values()) entry.watcher.close();
 		watchers.clear();
+		disposeAllRemoteDirectoryWatchers();
 		for (const timer of debounceTimers.values()) clearTimeout(timer);
 		debounceTimers.clear();
 		if (apiKeyClipboardClearTimer) clearTimeout(apiKeyClipboardClearTimer);
@@ -709,6 +733,7 @@ export function registerFsIpc(): () => void {
 		ipcMain.removeHandler(CHANNELS.CONFIG_SET);
 		ipcMain.removeHandler(CHANNELS.MODELS_GET);
 		ipcMain.removeHandler(CHANNELS.MODELS_SET);
+		ipcMain.removeHandler(CHANNELS.MODELS_GET_DIAGNOSTICS);
 		ipcMain.removeHandler(CHANNELS.MODELS_COPY_API_KEY);
 		ipcMain.removeHandler(CHANNELS.MODELS_PROBE);
 		ipcMain.removeHandler(CHANNELS.MODELS_FETCH_PROVIDER_MODELS);

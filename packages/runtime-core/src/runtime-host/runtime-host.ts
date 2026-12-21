@@ -50,6 +50,7 @@ import type {
 	RuntimeContextCompactionState,
 	RuntimeContextSummaryRequest,
 	RuntimeContextSummaryResult,
+	RuntimeRecalledQueuedMessage,
 	RuntimeSessionContextDeliveryMode,
 	RuntimeSessionContextUsage,
 	RuntimeSessionExecutionObservation,
@@ -338,6 +339,10 @@ export class RuntimeHost implements SessionFacade {
 
 	removeQueuedMessage(sessionId: string, itemId: string): boolean {
 		return this.sessionOperations.removeQueuedMessage(sessionId, itemId);
+	}
+
+	recallQueuedMessage(sessionId: string, itemId: string): RuntimeRecalledQueuedMessage | null {
+		return this.sessionOperations.recallQueuedMessage(sessionId, itemId);
 	}
 
 	reorderQueuedMessages(sessionId: string, itemIds: readonly string[]): void {
@@ -648,6 +653,11 @@ export class RuntimeHost implements SessionFacade {
 
 	async renameSession(sessionPath: string, name: string): Promise<void> {
 		await this.catalogFacade.renameSession(sessionPath, name);
+	}
+
+	/** Point a session at another working directory; a live session is disposed first and reopens there. */
+	async relocateSession(sessionPath: string, cwd: string): Promise<void> {
+		await this.catalogFacade.relocateSession(sessionPath, cwd);
 	}
 
 	/** Snapshot of session paths whose agent loop is currently active. */

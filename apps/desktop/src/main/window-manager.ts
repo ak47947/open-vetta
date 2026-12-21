@@ -3,6 +3,7 @@ import { app, BrowserWindow, nativeTheme } from "electron";
 import { isSpeechInputBuildEnabled } from "../shared/feature-flags.js";
 import { getWindowIconOverride } from "./app-icon/app-icon-service.js";
 import { setAppMonitorWindowVisible } from "./app-monitor/app-monitor-service.js";
+import { getLanguageState } from "./i18n/index.js";
 import { type RendererConsoleLevel, shouldPersistRendererConsoleMessage } from "./logger/renderer-console-policy.js";
 import { getAppLogger } from "./logger.js";
 import { isAppSelfNavigation } from "./main-window-navigation.js";
@@ -32,11 +33,13 @@ export const appIconPngPath = join(buildDir, "icon.png");
 
 // 托盘图标：Atrix 标志的单色剪影，取自 build/icon.png 的主体形状。
 // macOS 用模板图（文件名以 Template 结尾，同目录 @2x 自动加载），系统随菜单栏深浅反色。
-// Windows 按任务栏深浅二选一；Linux 仍用 iconPath.linux。
+// Windows 按任务栏深浅二选一，Linux 按面板深浅二选一。
 export const trayIconPaths = {
 	macTemplate: join(buildDir, "tray", "mac", "trayTemplate.png"),
 	winLightTaskbar: join(buildDir, "tray", "win", "tray-light-taskbar.ico"),
 	winDarkTaskbar: join(buildDir, "tray", "win", "tray-dark-taskbar.ico"),
+	linuxLightPanel: join(buildDir, "tray", "linux", "tray-light-panel.png"),
+	linuxDarkPanel: join(buildDir, "tray", "linux", "tray-dark-panel.png"),
 };
 
 let mainWindow: BrowserWindow | null = null;
@@ -54,6 +57,7 @@ export function createWindow(): BrowserWindow {
 	const rendererLog = getAppLogger("renderer", "render");
 	const preloadPath = join(resDir, "preload/index.js");
 	const rendererPath = join(resDir, "renderer/index.html");
+	const { language: initialLanguage, preference: initialLanguagePreference } = getLanguageState();
 	windowLog.info("create", {
 		devServerUrl,
 		iconPath: iconPath[process.platform],
@@ -79,12 +83,13 @@ export function createWindow(): BrowserWindow {
 		// 这里只给首帧的初始值，不再写死页头相关的数字。
 		trafficLightPosition: isMac ? getInitialTrafficLightPosition() : undefined,
 		vibrancy: isMac ? "sidebar" : undefined,
-		visualEffectState: isMac ? "active" : undefined,
+		visualEffectState: isMac ? "followWindow" : undefined,
 		backgroundColor: isMac ? "#00000000" : nativeTheme.shouldUseDarkColors ? "#161616" : "#f5f5f7",
 		webPreferences: {
 			contextIsolation: true,
 			nodeIntegration: false,
 			preload: preloadPath,
+			additionalArguments: [`--vetta-lang=${initialLanguage}`, `--vetta-lang-pref=${initialLanguagePreference}`],
 			// 会话级内置浏览器用 <webview> 标签渲染预览页面。
 			webviewTag: true,
 		},

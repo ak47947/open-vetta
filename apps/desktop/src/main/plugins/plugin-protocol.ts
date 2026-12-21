@@ -138,6 +138,11 @@ export const ModelPicker = sdk.ModelPicker;
 		// 漏列会在插件模块求值时抛 "does not provide an export named ..." 导致整个插件加载失败。
 		return moduleResponse(`
 const themeUi = globalThis.__VETTA_PLUGIN_HOST__.themeUiPlugin;
+export const FileIcon = themeUi.FileIcon;
+export const FileIconThemeProvider = themeUi.FileIconThemeProvider;
+export const useFileIconThemeId = themeUi.useFileIconThemeId;
+export const FilePreview = themeUi.FilePreview;
+export const Markdown = themeUi.Markdown;
 export const ModelSelectorView = themeUi.ModelSelectorView;
 export const MotionSelect = themeUi.MotionSelect;
 export const ScrollFade = themeUi.ScrollFade;
@@ -191,6 +196,7 @@ export const DrawerPortal = ui.DrawerPortal;
 export const DrawerTitle = ui.DrawerTitle;
 export const DrawerTrigger = ui.DrawerTrigger;
 export const DropdownMenu = ui.DropdownMenu;
+export const DropdownMenuCheckboxItem = ui.DropdownMenuCheckboxItem;
 export const DropdownMenuContent = ui.DropdownMenuContent;
 export const DropdownMenuItem = ui.DropdownMenuItem;
 export const DropdownMenuLabel = ui.DropdownMenuLabel;

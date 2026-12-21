@@ -222,6 +222,20 @@ import Testing
 		#expect(reopened.loadTranscript("d2", "s2") == [.assistant(turn)])
 	}
 
+	@Test func sqliteCacheLoadsTranscriptAsynchronouslyAfterBackgroundWrite() async {
+		let path = FileManager.default.temporaryDirectory.appendingPathComponent("vetta-async-\(UUID().uuidString).sqlite").path
+		defer { try? FileManager.default.removeItem(atPath: path) }
+		let cache = SQLiteSessionCache(path: path)
+		cache.saveSessions("d1", [session(1)])
+		let items: [TranscriptItem] = [
+			.user(id: "u1", text: "长问题", at: 1),
+			.assistant(AssistantTurn(id: "a1", text: "长回复", thinking: "", tools: [], streaming: false, at: 2, error: nil)),
+		]
+		cache.saveTranscript("d1", "s1", items)
+		let loaded = await cache.loadTranscriptAsync("d1", "s1")
+		#expect(loaded == items)
+	}
+
 	@Test func pairingStorePersistsSecretsApartAndRevokesCleanly() {
 		let settings = MemoryKeyValueStore()
 		let secrets = MemoryKeyValueStore()
@@ -250,7 +264,7 @@ import Testing
 /// End-to-end over the fake desktop: pairing, session list, prompting with
 /// streamed replies, answering a question and unpairing.
 @Suite(.serialized) struct AppModelTests {
-	func scriptedDesktop(recording requests: RequestLog? = nil, moreSessions: [JSONValue] = []) -> FakeDesktop {
+	func scriptedDesktop(recording requests: RequestLog? = nil, moreSessions: [JSONValue] = [], spaces: [JSONValue]? = nil) -> FakeDesktop {
 		let desktop = FakeDesktop()
 		desktop.onHello = { _ in .approve }
 		var sessions: [JSONValue] = [
@@ -301,13 +315,19 @@ import Testing
 				sessions.removeAll { $0["id"]?.stringValue == request.sessionId }
 				try? connection.respond(requestId: request.requestId, success: true, payload: ["deleted": true])
 			case .projectList:
-				try? connection.respond(requestId: request.requestId, success: true, payload: ["projects": [
-					["cwd": "/conv", "name": "对话", "kind": "conversation", "sessionCount": 1],
-					["cwd": "/code/vetta", "name": "vetta", "kind": "project", "sessionCount": 0],
-				]])
+				var project: [String: JSONValue] = ["cwd": "/code/vetta", "name": "vetta", "kind": "project", "sessionCount": 0]
+				var payload: [String: JSONValue] = [:]
+				if let spaces {
+					project["spaceId"] = "work"
+					payload["spaces"] = .array(spaces)
+				}
+				payload["projects"] = [["cwd": "/conv", "name": "对话", "kind": "conversation", "sessionCount": 1], .object(project)]
+				try? connection.respond(requestId: request.requestId, success: true, payload: .object(payload))
 			case .sessionCreate:
 				let cwd = request.payload?["projectCwd"]?.stringValue ?? "/conv"
-				let created: JSONValue = ["id": "s2", "projectCwd": .string(cwd), "projectName": cwd == "/conv" ? "对话" : "vetta", "title": "", "updatedAt": 2_000, "status": "idle", "live": true]
+				var fields: [String: JSONValue] = ["id": "s2", "projectCwd": .string(cwd), "projectName": cwd == "/conv" ? "对话" : "vetta", "title": "", "updatedAt": 2_000, "status": "idle", "live": true]
+				fields["spaceId"] = request.payload?["spaceId"]
+				let created = JSONValue.object(fields)
 				sessions.insert(created, at: 0)
 				try? connection.respond(requestId: request.requestId, success: true, payload: ["session": created])
 			case .sessionOpen:
@@ -404,11 +424,11 @@ import Testing
 		#expect(await eventually { model.projects.map(\.cwd) == ["/conv", "/code/vetta"] })
 		#expect(model.conversationCwd == "/conv")
 
-		let sessionId = await model.sendPrompt(nil, "跑一下测试", projectCwd: "/code/vetta")
+		let sessionId = await model.sendPrompt(nil, "跑一下测试", target: .project("/code/vetta"))
 		#expect(sessionId == "s2")
 		#expect(model.session("s2")?.projectCwd == "/code/vetta")
 		#expect(await eventually { model.count(.waiting) == 1 })
-		let visible = SessionFilter(kind: .project).apply(model.sessions, conversationCwd: model.conversationCwd)
+		let visible = SessionFilter(scope: .project("/code/vetta")).apply(model.sessions, conversationCwd: model.conversationCwd)
 		#expect(visible.map(\.id) == ["s2"])
 
 		model.unpairKeepingData()
@@ -418,6 +438,28 @@ import Testing
 		relaunched.unpair()
 		#expect(relaunched.projects.isEmpty)
 		#expect(platform.settings.get(AppModel.projectsKeyPrefix + desktop.identityKey) == nil)
+	}
+
+	@Test func keepsTheDesktopsWorkspacesAndStartsConversationsInTheChosenOne() async throws {
+		let desktop = scriptedDesktop(spaces: [["id": "work", "name": "工作", "icon": ["kind": "solar", "value": "code"]]])
+		let platform = AppPlatform.memory(createTransport: desktop.createTransport)
+		let model = AppModel(platform: platform)
+		model.start()
+		let invite = PairingURI.build(RemotePairingInvite(pairingId: "pair-1234567890abcdef", mobileSecret: "secret-1234567890abcdef", desktopIdentityKey: desktop.identityKey, desktopName: "MacBook Pro", lanEndpoints: ["192.168.1.20:43117"]))
+		#expect(await model.pairWithCode(invite))
+		#expect(await eventually { model.spaces.map(\.id) == ["work"] })
+		#expect(model.projects.last?.spaceId == "work")
+
+		#expect(await model.sendPrompt(nil, "你好", target: .conversation(spaceId: "work")) == "s2")
+		#expect(model.session("s2")?.spaceId == "work", "the conversation lands in the chosen workspace")
+
+		model.unpairKeepingData()
+		let relaunched = AppModel(platform: platform)
+		relaunched.start()
+		#expect(relaunched.workspaces.custom.map(\.name) == ["工作"], "the workspaces survive a relaunch before the link is up")
+		relaunched.unpair()
+		#expect(relaunched.spaces.isEmpty)
+		#expect(platform.settings.get(AppModel.spacesKeyPrefix + desktop.identityKey) == nil)
 	}
 
 	@Test func uploadsAttachmentsOneByOneBeforeThePromptAndKeepsThemOnTheBubble() async throws {
@@ -513,7 +555,7 @@ import Testing
 		#expect(model.transcript("s2").sessionState.modelKey == "zai/glm-5")
 		#expect(model.transcript("s2").sessionState.thinkingLevel == "max")
 
-		#expect(await model.sendPrompt(nil, "再来", projectCwd: "/code/vetta") != nil)
+		#expect(await model.sendPrompt(nil, "再来", target: .project("/code/vetta")) != nil)
 		#expect(log.entries.count { $0.method == .sessionConfigure } == 1, "no choice leaves the desktop's defaults untouched")
 	}
 
@@ -799,6 +841,56 @@ import Testing
 		#expect(answer?["answers"]?.arrayValue?.compactMap(\.stringValue) == ["不发"])
 		#expect(await eventually { model.session("s2")?.status == .completed })
 		#expect(signals.digests.last?.headline == nil)
+	}
+
+	@Test func openingASessionCapsOversizedDiskCacheToPageSizeAndIsolatesTranscriptBoxes() async throws {
+		let cache = MemorySessionCache()
+		let desktop = scriptedDesktop()
+		let platform = AppPlatform(
+			settings: MemoryKeyValueStore(),
+			secrets: MemoryKeyValueStore(),
+			cache: cache,
+			createTransport: desktop.createTransport,
+			deviceName: "iPad"
+		)
+		let model = AppModel(platform: platform)
+		model.start()
+		let invite = PairingURI.build(RemotePairingInvite(pairingId: "pair-1234567890abcdef", mobileSecret: "secret-1234567890abcdef", desktopIdentityKey: desktop.identityKey, desktopName: "MacBook Pro", lanEndpoints: ["192.168.1.20:43117"]))
+		#expect(await model.pairWithCode(invite))
+		#expect(await eventually { model.sessions.map(\.id) == ["s1"] })
+
+		// Seed a legacy 120-item disk cache; opening offline should cap restore to historyPage (40).
+		let oversized = (0 ..< 120).map { TranscriptItem.user(id: "u\($0)", text: "msg \($0)", at: Double($0)) }
+		cache.saveTranscript(desktop.identityKey, "s1", oversized)
+		model.unpairKeepingData()
+
+		let offlinePlatform = AppPlatform(
+			settings: platform.settings,
+			secrets: platform.secrets,
+			cache: cache,
+			createTransport: { _, _ in FakeTransport() },
+			deviceName: "iPad"
+		)
+		let offlineModel = AppModel(platform: offlinePlatform)
+		offlineModel.start()
+		let boxS1 = offlineModel.transcriptBox("s1")
+		let boxS2 = offlineModel.transcriptBox("s2")
+		#expect(boxS1.historyGeneration == 0)
+		await offlineModel.openSession("s1")
+		#expect(boxS1.state.items.count == AppModel.historyPage)
+		#expect(boxS1.state.items.first?.id == "u80")
+		#expect(boxS1.state.items.last?.id == "u119")
+		#expect(boxS1.historyGeneration == 1)
+		#expect(boxS2.state.items.isEmpty)
+		#expect(boxS2.historyGeneration == 0)
+
+		// Online refresh replaces cached snapshot and advances historyGeneration for s1 only.
+		let liveBoxS1 = model.transcriptBox("s1")
+		let liveBoxS2 = model.transcriptBox("s2")
+		await model.openSession("s1")
+		#expect(liveBoxS1.state.items.map(\.id) == ["u1"])
+		#expect(liveBoxS1.historyGeneration == 2)
+		#expect(liveBoxS2.historyGeneration == 0)
 	}
 }
 

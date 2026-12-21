@@ -4,6 +4,25 @@ All notable changes to `@vetta-org/plugin-cli` are documented in this file.
 
 ## Unreleased
 
+## [0.1.11] — 2026-12-14
+
+### Added
+
+- `sync` accepts appearance packs that ship no code, and reports theme files and background or ornament images that `plugin.json` declares but the published directory lacks.
+
+## [0.1.10] — 2026-12-09
+
+### Fixed
+
+- 0.1.9 was published without its build output (`dist/cli.js` and `dist/index.js` were missing), so it could not run; it is deprecated. 0.1.10 ships the changes 0.1.9 was meant to contain.
+
+## [0.1.9] — 2026-12-09 [DEPRECATED]
+
+### Fixed
+
+- `add`, `reload`, `watch` and `uninstall` no longer report success when the user clicks Reject in Vetta's approval. They now exit non-zero and print that the user declined; `--json` returns `ok: false` with error code `ACTION_REJECTED`.
+- `init` now scaffolds the plugin icon as a packaged `icon.svg` instead of the Iconify name `solar:widget-add-bold`. The Iconify class only had CSS once the plugin's own stylesheet was active, so new plugins showed an empty tile in Vetta's install and management confirmations.
+
 ## [0.1.8] — 2026-12-07
 
 ### Changed

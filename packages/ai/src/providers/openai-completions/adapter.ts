@@ -57,6 +57,8 @@ export function createOpenAICompatibleAdapter<TApi extends Api>(
 			structuredOutput: false,
 			parallelToolCalls: true,
 		},
+		// Every mapped model keeps its gatewayUrl and reaches createOpenAICompletionsClient.
+		honorsGatewayUrl: true,
 		async streamSimple(request: ModelCallRequest<TApi, SimpleStreamOptions>) {
 			const { model, context, options } = request;
 			const apiKey = requireProviderCredential(model, options?.apiKey || getEnvApiKey(model.provider));
@@ -112,6 +114,7 @@ async function produceOpenAICompletions(
 			options?.headers,
 			options?.fetch,
 			options?.maxRetries,
+			options?.sessionId,
 		);
 		const params = buildOpenAICompletionsParams(model, context, options);
 		options?.onPayload?.(params);
@@ -274,7 +277,6 @@ async function produceOpenAICompletions(
 		);
 		stream.push({ type: "done", reason: output.stopReason, message: output });
 	} catch (error) {
-		for (const block of output.content) Reflect.deleteProperty(block, "index");
 		const normalized = options?.signal?.aborted
 			? new AIAbortedError(undefined, { cause: error })
 			: normalizeOpenAISdkError(error, model);

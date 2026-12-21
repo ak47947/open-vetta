@@ -28,6 +28,7 @@ import type { CodingAgentSessionExecutionRuntime } from "../../execution/session
 import type { CodingAgentExtensionRunBridge } from "../../extensions/runtime/extension-run-bridge.js";
 import type { CodingAgentExtensionToolRuntime } from "../../extensions/runtime/extension-tool-runtime.js";
 import { CodingAgentStopHookContinuationSource } from "../../extensions/runtime/stop-hook-continuation-source.js";
+import type { CodemodeLevel, CodemodeSandboxAssets } from "../../features/codemode/index.js";
 import {
 	type CodingAgentPlanModeExtensionRuntime,
 	composePlanModeToolSelection,
@@ -109,6 +110,7 @@ export interface CodingAgentTurnCapabilityPromptOptions {
 	readonly runtimeSourceFactory?: (context: { readonly runtimeSkillPaths: readonly string[] }) => Promise<{
 		readonly resourceSource: CodingAgentPromptResourceSource;
 		readonly settingsSource: CodingAgentPromptSettingsSource;
+		readonly deferredResourceRefresh?: boolean;
 	}>;
 	readonly systemPromptOptionsResolver?: CodingAgentSystemPromptOptionsResolver;
 	readonly promptResourceResolver?: CodingAgentPromptResourceResolver;
@@ -126,6 +128,10 @@ export interface CodingAgentTurnCapabilitySessionAssemblyOptions {
 	readonly session: CodingAgentTurnCapabilitySessionIdentity;
 	readonly activation: CodingAgentTurnCapabilityActivationPort;
 	readonly prompt: CodingAgentTurnCapabilityPromptOptions;
+	readonly codemode?: {
+		readonly readLevel?: () => CodemodeLevel;
+		readonly sandboxAssets?: CodemodeSandboxAssets;
+	};
 	readonly baseCapabilities: RuntimeCapabilityDefinition;
 	readonly codingTools: CodingToolsRuntimeComposition;
 	readonly executionRuntime: CodingAgentSessionExecutionRuntime;
@@ -161,7 +167,10 @@ export interface CodingAgentTurnCapabilitySessionAssembly {
 	readonly capabilityDefinition: RuntimeCapabilityDefinition;
 	readonly promptAdapter: CodingAgentPromptRequestAdapter;
 	readAvailableTools(): ReadonlyMap<string, RuntimeToolDefinition>;
-	refreshConfigurationResources(signal?: AbortSignal): Promise<void>;
+	refreshConfigurationResources(
+		signal?: AbortSignal,
+		options?: { readonly skipPromptResourceRefresh?: boolean },
+	): Promise<void>;
 	readPluginActiveToolNames(): readonly string[] | undefined;
 	reconfigureAgentPluginSkills(agentPlugins: AgentPluginRuntimeConfig | undefined): Promise<void>;
 	rebindSession(sessionId: string): void;
@@ -394,6 +403,8 @@ export async function createCodingAgentTurnCapabilitySessionAssembly(
 		pluginHandlerLeaseProvider: options.pluginRuntime?.handlerLeaseProvider,
 		readAgentMode: options.activation.readAgentMode,
 		toolDisclosure: options.toolDisclosure,
+		readCodemodeLevel: options.codemode?.readLevel,
+		codemodeSandboxAssets: options.codemode?.sandboxAssets,
 		systemPromptAdvertisedToolNames: options.prompt.systemPromptAdvertisedToolNames,
 		wrapTools: (tools, context) => {
 			const hookedTools = wrapRuntimeToolsWithInterceptionPipeline(tools, toolInterceptionCatalog, context);
@@ -492,8 +503,10 @@ export async function createCodingAgentTurnCapabilitySessionAssembly(
 	};
 	return {
 		capabilityDefinition,
-		async refreshConfigurationResources(signal) {
-			await promptSources.admittedResources?.refresh(signal);
+		async refreshConfigurationResources(signal, refreshOptions) {
+			if (!refreshOptions?.skipPromptResourceRefresh) {
+				await promptSources.admittedResources?.refresh(signal);
+			}
 			options.modelRuntime.refreshAvailableModels();
 		},
 		promptAdapter,
@@ -550,7 +563,11 @@ async function createPromptRuntime(options: CodingAgentTurnCapabilitySessionAsse
 					runtimeSkillPaths: readPluginSkillPaths(options.activation.readAgentPlugins()),
 				});
 	const rawResourceSource = options.prompt.resourceSource ?? factorySources?.resourceSource;
-	const admittedResources = rawResourceSource ? new AdmittedPromptResources(rawResourceSource) : undefined;
+	const admittedResources = rawResourceSource
+		? new AdmittedPromptResources(rawResourceSource, {
+				deferredRefresh: factorySources?.deferredResourceRefresh === true,
+			})
+		: undefined;
 	const resourceSource = admittedResources
 		? selectAgentSkillSource(admittedResources.source, () => options.agentConfiguration.readAdmitted())
 		: undefined;

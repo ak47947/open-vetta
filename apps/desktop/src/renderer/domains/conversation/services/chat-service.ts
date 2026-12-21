@@ -1,7 +1,9 @@
 import {
 	type ConversationAgentMessageViewModel,
+	type ConversationWakeReason,
 	createConversationAgentMessage,
 	createConversationUserMessage,
+	readConversationWakeReason,
 } from "@shared/conversation";
 import { isAttachmentPath, isImagePath } from "@shared/lib/input-tokens";
 import { pathBasename } from "@shared/lib/utils";
@@ -23,6 +25,7 @@ import type { HistoryEntry, PromptAttachmentRef, PromptResourceRef } from "@vett
 import { readMcpAppAttachment, selectMcpMediaCandidates } from "@vetta/runtime-mcp/browser";
 import type { CardDescriptor } from "@vetta-org/plugin-sdk";
 import { BROWSER_CAPTURE_CONTEXT, parseBrowserCaptureContext } from "../../../../shared/browser-capture";
+import { parseCodemodeDetails } from "../../../shared/conversation/codemode-details";
 import { parseToolSearchDetails } from "../../../shared/conversation/tool-search-details";
 import { classifyChatError } from "./classifyChatError";
 import { conversationAssistantMessageId } from "./conversation-message-identity";
@@ -190,10 +193,12 @@ export function extractToolImagePreviews(result: unknown, details: unknown): Too
 	const resultRecord = asRecord(result);
 	const content = Array.isArray(resultRecord?.content) ? resultRecord.content : Array.isArray(result) ? result : [];
 	const images = selectMcpMediaCandidates(
-		content.filter((part): part is { type: "image"; data: string; mimeType: string } => {
-			const record = asRecord(part);
-			return record?.type === "image" && typeof record.data === "string" && typeof record.mimeType === "string";
-		}),
+		content.filter(
+			(part): part is { type: "image"; data: string; mimeType: string; url?: string; sizeBytes?: number } => {
+				const record = asRecord(part);
+				return record?.type === "image" && typeof record.data === "string" && typeof record.mimeType === "string";
+			},
+		),
 	);
 
 	const detailsRecord = asRecord(details) ?? asRecord(resultRecord?.details);
@@ -201,12 +206,16 @@ export function extractToolImagePreviews(result: unknown, details: unknown): Too
 	return images.map((image) => ({
 		data: image.data,
 		mimeType: image.mimeType,
+		url: typeof image.url === "string" ? image.url : undefined,
 		originalPath: typeof imageDetails?.originalPath === "string" ? imageDetails.originalPath : undefined,
 		originalMimeType: typeof imageDetails?.originalMimeType === "string" ? imageDetails.originalMimeType : undefined,
 		originalSizeBytes: asFiniteNumber(imageDetails?.originalSizeBytes),
 		originalWidth: asFiniteNumber(imageDetails?.originalWidth),
 		originalHeight: asFiniteNumber(imageDetails?.originalHeight),
-		processedSizeBytes: asFiniteNumber(imageDetails?.processedSizeBytes) ?? base64SizeBytes(image.data),
+		processedSizeBytes:
+			asFiniteNumber(imageDetails?.processedSizeBytes) ??
+			asFiniteNumber(image.sizeBytes) ??
+			base64SizeBytes(image.data),
 		processedWidth: asFiniteNumber(imageDetails?.processedWidth),
 		processedHeight: asFiniteNumber(imageDetails?.processedHeight),
 		wasResized: typeof imageDetails?.wasResized === "boolean" ? imageDetails.wasResized : undefined,
@@ -248,13 +257,15 @@ export function extractToolUiDetails(result: unknown, details: unknown): ToolCal
 	const knowledge = extractKnowledge(detailsRecord);
 	const planReview = extractPlanReview(detailsRecord);
 	const toolSearch = parseToolSearchDetails(detailsRecord);
+	const codemode = parseCodemodeDetails(detailsRecord);
 	if (
 		diff === undefined &&
 		firstChangedLine === undefined &&
 		askUserQuestion === undefined &&
 		knowledge === undefined &&
 		planReview === undefined &&
-		toolSearch === undefined
+		toolSearch === undefined &&
+		codemode === undefined
 	)
 		return undefined;
 
@@ -265,6 +276,7 @@ export function extractToolUiDetails(result: unknown, details: unknown): ToolCal
 		...(planReview !== undefined ? { planReview } : {}),
 		...(knowledge !== undefined ? { knowledge } : {}),
 		...(toolSearch !== undefined ? { toolSearch } : {}),
+		...(codemode !== undefined ? { codemode } : {}),
 	};
 }
 
@@ -421,6 +433,7 @@ function pushHistoryError(
 		if (existing?.type === "error") {
 			existing.text = errorMessage;
 			if (details) existing.details = { ...existing.details, ...details };
+			existing.kind = classifyChatError(errorMessage, existing.details);
 			return;
 		}
 		// The durable assistant error message is projected before turn.failed and
@@ -431,10 +444,11 @@ function pushHistoryError(
 		if (pending?.type === "error" && pending.turnId === undefined && pending.text === errorMessage) {
 			pending.turnId = turnId;
 			if (details) pending.details = { ...pending.details, ...details };
+			pending.kind = classifyChatError(errorMessage, pending.details);
 			return;
 		}
 	}
-	const kind = classifyChatError(errorMessage);
+	const kind = classifyChatError(errorMessage, details);
 	const last = blocks.at(-1);
 	if (last?.type === "error" && last.kind === kind) {
 		last.repeated = (last.repeated ?? 1) + 1;
@@ -617,7 +631,15 @@ export function fullHistoryToChat(entries: HistoryEntry[]): ChatConversationItem
 		});
 	}
 
+	/**
+	 * Context shown to the user that was committed since the last message. It started the
+	 * Turn of the next reply when that reply is new; a running reply only took it in.
+	 */
+	let pendingWakeReasons: ConversationWakeReason[] = [];
+
 	function currentAssistant(turnId?: string): ConversationAgentMessageViewModel {
+		const wakeReasons = pendingWakeReasons;
+		pendingWakeReasons = [];
 		const last = messages.at(-1);
 		const stableId = turnId ? conversationAssistantMessageId(turnId, turnSegments.get(turnId) ?? 0) : undefined;
 		if (last?.kind === "agent" && (!stableId || last.id === stableId)) return last;
@@ -628,6 +650,7 @@ export function fullHistoryToChat(entries: HistoryEntry[]): ChatConversationItem
 			...(turnId ? { turnId } : {}),
 			text: "",
 			blocks: pending ?? [],
+			...(wakeReasons.length > 0 ? { wakeReasons } : {}),
 		});
 		messages.push(msg);
 		return msg;
@@ -705,7 +728,11 @@ export function fullHistoryToChat(entries: HistoryEntry[]): ChatConversationItem
 			pendingCaptures = parseBrowserCaptureContext(entry.details);
 			continue;
 		}
-		if (entry.type === "custom_marker") continue;
+		if (entry.type === "custom_marker") {
+			if (entry.displayText)
+				pendingWakeReasons.push(readConversationWakeReason(entry.customType, entry.displayText));
+			continue;
+		}
 
 		if (entry.type === "prompt_ref_marker") {
 			pendingPromptRef = entry.promptRef;
@@ -798,6 +825,7 @@ export function fullHistoryToChat(entries: HistoryEntry[]): ChatConversationItem
 
 		if (m.role === "user") {
 			historyErrors.flush();
+			pendingWakeReasons = [];
 			if (entry.type === "message" && entry.turnId) {
 				turnSegments.set(entry.turnId, (turnSegments.get(entry.turnId) ?? 0) + 1);
 			}
@@ -939,6 +967,18 @@ export function bumpOpenSessionToken(): number {
 }
 export function getOpenSessionToken(): number {
 	return openSessionToken;
+}
+
+/**
+ * 离开会话视图（例如进入新会话页）时释放当前会话的事件流：拆掉旧订阅、
+ * 释放消息流归属，并作废尚未完成的 openSession。否则旧会话之后到达的事件
+ * 或迟到的水合结果会把旧会话的上下文用量等状态写回新页面。
+ */
+export function releaseActiveSessionStream(): void {
+	currentUnsubscribe?.();
+	setCurrentUnsubscribe(null);
+	setChatStreamOwner(null);
+	bumpOpenSessionToken();
 }
 
 /** Monotonically increasing counter for unique message IDs. */

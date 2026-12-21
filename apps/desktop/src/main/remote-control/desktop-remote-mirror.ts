@@ -11,7 +11,9 @@ import type {
 	RemoteRequest,
 	RemoteSessionState,
 	RemoteSessionSummary,
+	RemoteSessionWorktree,
 	RemoteSkillOption,
+	RemoteSpace,
 	RemoteToolEvent,
 	RemoteTranscriptEntry,
 	RemoteUploadKind,
@@ -27,6 +29,7 @@ import type {
 } from "@vetta/runtime-core";
 import { prepareInputPrompt } from "../../renderer/shared/lib/input-tokens/prepare.js";
 import type { DesktopSessionHistoryInfo } from "../../shared/session-access.js";
+import type { SharedSpaceData } from "../../shared/spaces-ipc.js";
 import type {
 	DesktopConversationService,
 	DesktopConversationSession,
@@ -37,8 +40,10 @@ import { getAppLogger } from "../logger.js";
 import { type RemoteActionHost, runRemoteAction } from "./remote-actions.js";
 import { RemoteOperationError } from "./remote-error-mapping.js";
 import type { RemoteFiles } from "./remote-files.js";
+import type { RemotePluginViewsHost } from "./remote-plugin-views.js";
 import {
 	describe,
+	findToolCall,
 	findToolResult,
 	keyForPath,
 	lastUserTimestamp,
@@ -90,6 +95,12 @@ export interface RemoteMirrorPins {
 	onChanged(listener: () => void): () => void;
 }
 
+/** The desktop's session archives (sidebar 归档); archived sessions stay hidden from the default list. */
+export interface RemoteMirrorArchives {
+	list(): ReadonlyMap<string, number>;
+	onChanged(listener: () => void): () => void;
+}
+
 export interface RemoteMirrorProject {
 	readonly cwd: string;
 	readonly name: string;
@@ -106,6 +117,13 @@ export interface DesktopRemoteMirrorOptions {
 	readonly conversationLabel: string;
 	readonly isConversationCwd: (cwd: string) => boolean;
 	readonly emit: (name: RemoteEventName, payload?: unknown, sessionId?: string) => Promise<void>;
+	/** Sends one event to one phone; its journal records it for that phone only. */
+	readonly emitTo: (
+		deviceId: string,
+		name: RemoteEventName,
+		payload?: unknown,
+		sessionId?: string,
+	) => Promise<unknown>;
 	readonly deviceStatus: () => RemoteDeviceStatus;
 	readonly saveUpload: RemoteUploadWriter;
 	/** Lists and reads files for the phone, relative to a session's working directory (ADR-0139). */
@@ -113,16 +131,47 @@ export interface DesktopRemoteMirrorOptions {
 	/** Rename and delete exactly as the sidebar does, cleanup included. */
 	readonly sessionCommands: Pick<DesktopSessionCommands, "rename" | "delete">;
 	readonly pins: RemoteMirrorPins;
+	/** Desktop archived sessions; absent where no sessions are archived. */
+	readonly archives?: RemoteMirrorArchives;
 	/** Sessions were created, renamed or deleted on the desktop. */
 	readonly onCatalogChanged?: (listener: () => void) => () => void;
+	/** Desktop workspaces (ADR-0155); absent where the phone should see none. */
+	readonly spaces?: RemoteMirrorSpaces;
+	/** Which sessions run in a Git worktree (ADR-0172); absent where there are none. */
+	readonly worktrees?: RemoteMirrorWorktrees;
 	readonly hardware?: () => { cpu?: string; ram?: string };
 	/** Plugin actions offered to phones (`action.run`); absent where the App Action system is not up. */
 	readonly actions?: RemoteActionHost;
+	/** Plugin tool-call views for phones (ADR-0173); absent where the plugin runtime is not up. */
+	readonly pluginViews?: Pick<RemotePluginViewsHost, "snapshot" | "asset" | "call" | "onChanged">;
 	/** Streamed text is batched at this interval so a long answer costs tens of frames, not thousands. */
 	readonly coalesceMs?: number;
 	readonly listRefreshMs?: number;
 	readonly now?: () => number;
 }
+
+export interface RemoteMirrorWorktrees {
+	/** Undefined for a session that runs in its project directory. */
+	readonly label: (sessionCwd: string) => RemoteSessionWorktree | undefined;
+	/** A worktree was created, removed or had its branch renamed. */
+	readonly onChanged?: (listener: () => void) => () => void;
+}
+
+export interface RemoteMirrorSpaces {
+	readonly read: () => Promise<SharedSpaceData>;
+	/** Files a new conversation session under a custom workspace, as the desktop sidebar does. */
+	readonly assignConversation: (sessionPath: string, spaceId: string) => Promise<void>;
+	readonly onChanged?: (listener: () => void) => () => void;
+}
+
+/** Custom workspaces as phones see them, with memberships keyed the way the desktop stores them. */
+interface SpaceCatalog {
+	readonly spaces: readonly RemoteSpace[];
+	readonly projects: Readonly<Record<string, string>>;
+	readonly conversations: Readonly<Record<string, string>>;
+}
+
+const NO_SPACES: SpaceCatalog = { spaces: [], projects: {}, conversations: {} };
 
 interface SessionHandle {
 	readonly key: string;
@@ -139,6 +188,7 @@ interface TrackedSession {
 	unsubscribe: () => void;
 	assistantBuffer: string;
 	thinkingBuffer: string;
+	pendingToolUpdates: Map<string, RemoteToolEvent>;
 	flushTimer?: ReturnType<typeof setTimeout>;
 	/** Text already delivered for the current turn; the assistant `done` event only sends the remainder. */
 	observedText: string;
@@ -157,6 +207,7 @@ interface PendingUpload {
 
 const log = getAppLogger("remote-mirror");
 const MAX_LIST = 80;
+const MAIN_SPACE = "main";
 /** An upload the phone never referenced in a prompt is forgotten after this long. */
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
 const MAX_PENDING_UPLOADS = 32;
@@ -175,6 +226,8 @@ export class DesktopRemoteMirror {
 	private readonly tracked = new Map<string, TrackedSession>();
 	private readonly uploads = new Map<string, PendingUpload>();
 	private readonly unsubscribes: Array<() => void> = [];
+	/** Phones that asked for `plugin.views`; released apps never do and do not know the event. */
+	private readonly pluginViewDevices = new Set<string>();
 	private listTimer: ReturnType<typeof setTimeout> | undefined;
 	private summariesCache: { at: number; sessions: RemoteSessionSummary[] } | undefined;
 	private readonly coalesceMs: number;
@@ -199,9 +252,13 @@ export class DesktopRemoteMirror {
 			this.options.questions.onQuestionResolved(({ requestId, sessionId }) => {
 				void this.handleQuestionResolved(requestId, sessionId);
 			}),
-			// Pins, renames and deletes made on the desktop reach the phone's list too.
+			// Pins, archives, renames and deletes made on the desktop reach the phone's list too.
 			this.options.pins.onChanged(() => this.scheduleListRefresh()),
+			this.options.archives?.onChanged(() => this.scheduleListRefresh()) ?? (() => undefined),
 			this.options.onCatalogChanged?.(() => this.scheduleListRefresh()) ?? (() => undefined),
+			this.options.spaces?.onChanged?.(() => this.scheduleListRefresh()) ?? (() => undefined),
+			this.options.worktrees?.onChanged?.(() => this.scheduleListRefresh()) ?? (() => undefined),
+			this.options.pluginViews?.onChanged(() => void this.emitPluginViews()) ?? (() => undefined),
 		);
 		// Turns already in flight when the first phone arrives must be visible
 		// too: open them (the runtime dedupes by path) and subscribe.
@@ -224,12 +281,18 @@ export class DesktopRemoteMirror {
 		if (this.listTimer) clearTimeout(this.listTimer);
 		this.listTimer = undefined;
 		this.summariesCache = undefined;
+		this.pluginViewDevices.clear();
 	}
 
-	async handleRequest(request: RemoteRequest): Promise<unknown> {
+	/** A phone went offline; it asks for the plugin views again when it comes back. */
+	forgetDevice(deviceId: string): void {
+		this.pluginViewDevices.delete(deviceId);
+	}
+
+	async handleRequest(request: RemoteRequest, deviceId?: string): Promise<unknown> {
 		switch (request.method) {
 			case "project.list":
-				return { projects: await this.listProjects() };
+				return await this.listProjects();
 			case "session.list": {
 				const payload = asRecord(request.payload);
 				const projectCwd = typeof payload.projectCwd === "string" ? payload.projectCwd : undefined;
@@ -241,7 +304,8 @@ export class DesktopRemoteMirror {
 				const payload = asRecord(request.payload);
 				const projectCwd =
 					typeof payload.projectCwd === "string" && payload.projectCwd ? payload.projectCwd : undefined;
-				return { session: await this.createSession(projectCwd) };
+				const spaceId = typeof payload.spaceId === "string" ? payload.spaceId : undefined;
+				return { session: await this.createSession(projectCwd, spaceId) };
 			}
 			case "session.open": {
 				const handle = this.requireHandle(request.sessionId);
@@ -259,8 +323,7 @@ export class DesktopRemoteMirror {
 				const text = typeof payload.text === "string" ? payload.text : "";
 				if (!text.trim()) throw new RemoteOperationError("invalid_frame", "prompt text is required");
 				const prepared = prepareRemotePrompt(text);
-				const attachments = this.takeUploads(handle, payload.attachments);
-				await this.prompt(handle, text, prepared, attachments);
+				await this.prompt(handle, text, prepared, payload.attachments);
 				return { accepted: true };
 			}
 			case "session.upload": {
@@ -342,6 +405,40 @@ export class DesktopRemoteMirror {
 			case "action.run":
 				if (!this.options.actions) throw new RemoteOperationError("not_found", "Action is not offered to phones");
 				return runRemoteAction(this.options.actions, request.payload);
+			case "plugin.views": {
+				const snapshot = await this.requirePluginViews().snapshot();
+				if (deviceId) this.pluginViewDevices.add(deviceId);
+				return snapshot;
+			}
+			case "plugin.asset":
+				return await this.requirePluginViews().asset(request.payload);
+			case "plugin.call":
+				return await this.requirePluginViews().call(request.payload);
+			case "tool.call": {
+				const handle = this.requireHandle(request.sessionId);
+				const toolCallId = asRecord(request.payload).toolCallId;
+				if (typeof toolCallId !== "string" || !toolCallId) {
+					throw new RemoteOperationError("invalid_frame", "toolCallId is required");
+				}
+				return findToolCall(this.readHistory(handle), toolCallId);
+			}
+		}
+	}
+
+	private requirePluginViews(): NonNullable<DesktopRemoteMirrorOptions["pluginViews"]> {
+		if (!this.options.pluginViews) throw new RemoteOperationError("not_found", "Plugin views are not available");
+		return this.options.pluginViews;
+	}
+
+	private async emitPluginViews(): Promise<void> {
+		if (this.pluginViewDevices.size === 0) return;
+		try {
+			const snapshot = await this.requirePluginViews().snapshot();
+			for (const deviceId of [...this.pluginViewDevices]) {
+				await this.options.emitTo(deviceId, "plugin.views", snapshot);
+			}
+		} catch (error) {
+			log.debug("remote plugin views push failed", { error: describe(error) });
 		}
 	}
 
@@ -367,24 +464,65 @@ export class DesktopRemoteMirror {
 		return projects.some((project) => project.cwd === cwd) ? cwd : undefined;
 	}
 
-	private async listProjects(): Promise<RemoteProjectSummary[]> {
+	/** Never throws: a broken workspace file must not take the project list down with it. */
+	private async loadSpaces(): Promise<SpaceCatalog> {
+		if (!this.options.spaces) return NO_SPACES;
+		try {
+			const data = await this.options.spaces.read();
+			const spaces = data.spaces.flatMap((space): RemoteSpace[] =>
+				(space.icon.kind === "solar" || space.icon.kind === "emoji") && space.id !== MAIN_SPACE
+					? [{ id: space.id, name: space.name, icon: { kind: space.icon.kind, value: space.icon.value } }]
+					: [],
+			);
+			return spaces.length === 0
+				? NO_SPACES
+				: { spaces, projects: data.projects, conversations: data.conversations };
+		} catch (error) {
+			log.debug("remote mirror could not read workspaces", { error: describe(error) });
+			return NO_SPACES;
+		}
+	}
+
+	/** The custom workspace a membership names, or undefined for main and for ids that no longer exist. */
+	private spaceIdOf(catalog: SpaceCatalog, membership: string | undefined): string | undefined {
+		return membership !== undefined && catalog.spaces.some((space) => space.id === membership)
+			? membership
+			: undefined;
+	}
+
+	/** A conversation's own membership, or its project's. */
+	private spaceIdFor(catalog: SpaceCatalog, handle: SessionHandle): string | undefined {
+		const membership =
+			handle.projectCwd === this.options.conversationCwd
+				? catalog.conversations[handle.path]
+				: catalog.projects[handle.projectCwd];
+		return this.spaceIdOf(catalog, membership);
+	}
+
+	private async listProjects(): Promise<{ projects: RemoteProjectSummary[]; spaces?: RemoteSpace[] }> {
 		const projects = await this.options.listProjects();
 		const sessions = await this.listSessions();
+		const catalog = await this.loadSpaces();
 		const count = (cwd: string): number => sessions.filter((session) => session.projectCwd === cwd).length;
-		return [
+		const rows: RemoteProjectSummary[] = [
 			{
 				cwd: this.options.conversationCwd,
 				name: this.options.conversationLabel,
 				kind: "conversation",
 				sessionCount: count(this.options.conversationCwd),
 			},
-			...projects.map((project) => ({
-				cwd: project.cwd,
-				name: project.name,
-				kind: "project" as const,
-				sessionCount: count(project.cwd),
-			})),
+			...projects.map((project) => {
+				const spaceId = this.spaceIdOf(catalog, catalog.projects[project.cwd]);
+				return {
+					cwd: project.cwd,
+					name: project.name,
+					kind: "project" as const,
+					sessionCount: count(project.cwd),
+					...(spaceId ? { spaceId } : {}),
+				};
+			}),
 		];
+		return catalog.spaces.length > 0 ? { projects: rows, spaces: [...catalog.spaces] } : { projects: rows };
 	}
 
 	private async listSessions(): Promise<RemoteSessionSummary[]> {
@@ -398,6 +536,8 @@ export class DesktopRemoteMirror {
 		const running = new Set(this.options.runtime.getRunningSessionPaths());
 		const waiting = this.pendingQuestionPaths();
 		const pins = this.options.pins.list();
+		const archives = this.options.archives?.list();
+		const catalog = await this.loadSpaces();
 		const summaries: RemoteSessionSummary[] = [];
 		for (const root of roots) {
 			let entries: DesktopSessionHistoryInfo[];
@@ -409,8 +549,11 @@ export class DesktopRemoteMirror {
 			}
 			for (const entry of entries) {
 				if (!entry.access.readHistory) continue;
+				if (archives?.has(entry.path)) continue;
 				const handle = this.registerHandle(entry.path, entry.cwd, root);
-				summaries.push(this.summarize(handle, entry, running, waiting, pins.get(entry.path)));
+				summaries.push(
+					this.summarize(handle, entry, running, waiting, pins.get(entry.path), this.spaceIdFor(catalog, handle)),
+				);
 			}
 		}
 		summaries.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -426,8 +569,10 @@ export class DesktopRemoteMirror {
 		running: Set<string>,
 		waiting: Set<string>,
 		pinnedAt: number | undefined,
+		spaceId: string | undefined,
 	): RemoteSessionSummary {
 		const tracked = handle.sessionId ? this.tracked.get(handle.sessionId) : undefined;
+		const worktree = this.options.worktrees?.label(handle.cwd);
 		return {
 			id: handle.key,
 			projectCwd: handle.projectCwd,
@@ -438,6 +583,8 @@ export class DesktopRemoteMirror {
 			status: waiting.has(handle.path) ? "waiting_input" : running.has(handle.path) ? "running" : "idle",
 			live: tracked !== undefined || running.has(handle.path),
 			...(pinnedAt === undefined ? {} : { pinnedAt }),
+			...(spaceId ? { spaceId } : {}),
+			...(worktree ? { worktree } : {}),
 		};
 	}
 
@@ -447,6 +594,8 @@ export class DesktopRemoteMirror {
 		const found = sessions.find((session) => session.id === handle.key);
 		if (found) return found;
 		const state = this.stateFor(handle);
+		const spaceId = this.spaceIdFor(await this.loadSpaces(), handle);
+		const worktree = this.options.worktrees?.label(handle.cwd);
 		return {
 			id: handle.key,
 			projectCwd: handle.projectCwd,
@@ -455,6 +604,8 @@ export class DesktopRemoteMirror {
 			updatedAt: this.now(),
 			status: state.status,
 			live: handle.sessionId !== undefined,
+			...(spaceId ? { spaceId } : {}),
+			...(worktree ? { worktree } : {}),
 		};
 	}
 
@@ -509,7 +660,10 @@ export class DesktopRemoteMirror {
 
 	// ---- live sessions ----
 
-	private async createSession(projectCwd: string | undefined): Promise<RemoteSessionSummary> {
+	private async createSession(
+		projectCwd: string | undefined,
+		spaceId: string | undefined,
+	): Promise<RemoteSessionSummary> {
 		const cwd = projectCwd ?? this.options.conversationCwd;
 		const projects = await this.options.listProjects();
 		const root =
@@ -522,10 +676,23 @@ export class DesktopRemoteMirror {
 			root.cwd === this.options.conversationCwd ? "conversation" : "other",
 			"interactive",
 		);
+		if (root.cwd === this.options.conversationCwd) await this.assignToSpace(session.sessionPath, spaceId);
 		const handle = this.registerHandle(session.sessionPath, session.cwd, root);
 		this.adopt(handle, session, true);
 		this.scheduleListRefresh();
 		return await this.summaryFor(handle);
+	}
+
+	/** Files a phone-created conversation under the workspace the phone chose; unknown ids and main are ignored. */
+	private async assignToSpace(sessionPath: string, spaceId: string | undefined): Promise<void> {
+		if (!spaceId || spaceId === MAIN_SPACE || !this.options.spaces) return;
+		const catalog = await this.loadSpaces();
+		if (!this.spaceIdOf(catalog, spaceId)) return;
+		try {
+			await this.options.spaces.assignConversation(sessionPath, spaceId);
+		} catch (error) {
+			log.warn("remote mirror could not file a new conversation under its workspace", { error: describe(error) });
+		}
 	}
 
 	private async ensureOpen(handle: SessionHandle, pinned: boolean): Promise<TrackedSession> {
@@ -551,6 +718,7 @@ export class DesktopRemoteMirror {
 			unsubscribe: () => undefined,
 			assistantBuffer: "",
 			thinkingBuffer: "",
+			pendingToolUpdates: new Map(),
 			observedText: "",
 			lastUserTimestamp: lastUserTimestamp(this.options.runtime.getMessages(session.sessionId)),
 			pinned,
@@ -565,6 +733,7 @@ export class DesktopRemoteMirror {
 	private untrack(tracked: TrackedSession, forget: boolean): void {
 		if (tracked.flushTimer) clearTimeout(tracked.flushTimer);
 		tracked.flushTimer = undefined;
+		tracked.pendingToolUpdates.clear();
 		tracked.unsubscribe();
 		if (forget) this.tracked.delete(tracked.sessionId);
 	}
@@ -657,12 +826,14 @@ export class DesktopRemoteMirror {
 		handle: SessionHandle,
 		text: string,
 		prepared: PromptRequest,
-		attachments: PromptAttachmentRef[] = [],
+		uploadIds: unknown,
 	): Promise<void> {
 		const tracked = await this.ensureOpen(handle, true);
 		if (this.options.runtime.getState(tracked.sessionId).isStreaming) {
 			throw new RemoteOperationError("busy", "Desktop session is already processing a turn", true);
 		}
+		// Only now: a prompt refused above must leave its uploads for the retry.
+		const attachments = this.takeUploads(handle, uploadIds);
 		tracked.pendingUserText = prepared.text;
 		const at = this.now();
 		await this.emitMessage(handle.key, { kind: "user", text, at });
@@ -728,13 +899,21 @@ export class DesktopRemoteMirror {
 			if (event.type === "toolcall_start" || event.type === "toolcall_delta" || event.type === "toolcall_end") {
 				const call = event.partial.content[event.contentIndex];
 				if (call?.type !== "toolCall") return;
-				this.flush(tracked);
-				void this.emitTool(key, {
+				const toolEvent: RemoteToolEvent = {
 					toolCallId: call.id,
 					toolName: call.name,
 					phase: "generating",
 					...(event.type === "toolcall_start" ? {} : { args: preview(call.arguments) }),
-				});
+				};
+				if (event.type === "toolcall_delta") {
+					this.bufferToolUpdate(tracked, toolEvent);
+					return;
+				}
+				if (event.type === "toolcall_end") {
+					tracked.pendingToolUpdates.delete(toolUpdateKey(call.id, "generating"));
+				}
+				this.flush(tracked);
+				void this.emitTool(key, toolEvent);
 				return;
 			}
 			if (event.type === "done" || event.type === "error") {
@@ -760,7 +939,7 @@ export class DesktopRemoteMirror {
 				});
 				return;
 			case "tool.update":
-				void this.emitTool(key, {
+				this.bufferToolUpdate(tracked, {
 					toolCallId: event.toolCallId,
 					toolName: event.toolName,
 					phase: "updated",
@@ -768,6 +947,7 @@ export class DesktopRemoteMirror {
 				});
 				return;
 			case "tool.phase":
+				this.flush(tracked);
 				void this.emitTool(key, {
 					toolCallId: event.toolCallId,
 					toolName: event.toolName,
@@ -776,6 +956,7 @@ export class DesktopRemoteMirror {
 				});
 				return;
 			case "tool.end":
+				tracked.pendingToolUpdates.delete(toolUpdateKey(event.toolCallId, "updated"));
 				this.flush(tracked);
 				void this.emitTool(key, {
 					toolCallId: event.toolCallId,
@@ -786,7 +967,10 @@ export class DesktopRemoteMirror {
 				});
 				return;
 			case "retry.start":
-				void this.emitState(key, { status: "running", detail: `retry ${event.attempt}/${event.maxAttempts}` });
+				void this.emitState(key, {
+					status: "running",
+					detail: event.maxAttempts < 0 ? `retry ${event.attempt}` : `retry ${event.attempt}/${event.maxAttempts}`,
+				});
 				return;
 			case "retry.end":
 			case "compaction.end":
@@ -881,9 +1065,25 @@ export class DesktopRemoteMirror {
 			tracked.observedText += delta;
 		} else tracked.thinkingBuffer += delta;
 		if (tracked.flushTimer) return;
+		// The first delta after a quiet spell goes out at once so the phone shows the reply
+		// starting without delay; the rest of the window is batched.
+		this.flush(tracked);
+		this.holdFlushWindow(tracked);
+	}
+
+	private bufferToolUpdate(tracked: TrackedSession, event: RemoteToolEvent): void {
+		tracked.pendingToolUpdates.set(toolUpdateKey(event.toolCallId, event.phase), event);
+		if (tracked.flushTimer) return;
+		this.flush(tracked);
+		this.holdFlushWindow(tracked);
+	}
+
+	private holdFlushWindow(tracked: TrackedSession): void {
 		tracked.flushTimer = setTimeout(() => {
 			tracked.flushTimer = undefined;
+			if (!tracked.assistantBuffer && !tracked.thinkingBuffer && tracked.pendingToolUpdates.size === 0) return;
 			this.flush(tracked);
+			this.holdFlushWindow(tracked);
 		}, this.coalesceMs);
 	}
 
@@ -902,6 +1102,13 @@ export class DesktopRemoteMirror {
 			const text = tracked.assistantBuffer;
 			tracked.assistantBuffer = "";
 			void this.emitMessage(key, { kind: "assistant_delta", text });
+		}
+		if (tracked.pendingToolUpdates.size > 0) {
+			const updates = [...tracked.pendingToolUpdates.values()];
+			tracked.pendingToolUpdates.clear();
+			for (const update of updates) {
+				void this.emitTool(key, update);
+			}
 		}
 	}
 
@@ -1054,4 +1261,8 @@ function asRecord(value: unknown): Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
 		? (value as Record<string, unknown>)
 		: {};
+}
+
+function toolUpdateKey(toolCallId: string, phase: RemoteToolEvent["phase"]): string {
+	return `${toolCallId}\0${phase}`;
 }

@@ -29,6 +29,7 @@ import type { RemotePairingApi } from "./api-types/remote-pairing.js";
 import type { DesktopRuntimeConfigurationApi } from "./api-types/runtime-configuration.js";
 import type { DesktopSchedulerApi } from "./api-types/scheduler.js";
 import type { DesktopSessionApi } from "./api-types/session.js";
+import type { DesktopSessionArchivesApi } from "./api-types/session-archives.js";
 import type { DesktopSessionPinsApi } from "./api-types/session-pins.js";
 import type { DesktopSkillsApi } from "./api-types/skills.js";
 import type { DesktopSpeechInputApi } from "./api-types/speech-input.js";
@@ -49,6 +50,7 @@ import type { DesktopThemesApi } from "./api-types/themes.js";
 import type { DesktopUiZoomApi } from "./api-types/ui-zoom.js";
 import type { DesktopUpdaterApi } from "./api-types/updater.js";
 import type { DesktopWebhookApi } from "./api-types/webhook.js";
+import type { DesktopWorktreesApi } from "./api-types/worktrees.js";
 import type { DesktopFsApi } from "./fs-types.js";
 
 export type * from "./api-types/abilities.js";
@@ -142,9 +144,11 @@ export interface DesktopApi {
 	plugins: DesktopPluginsApi;
 	pet: DesktopPetApi;
 	conversationTags: DesktopConversationTagsApi;
+	sessionArchives: DesktopSessionArchivesApi;
 	sessionPins: DesktopSessionPinsApi;
 	runtimeConfiguration: DesktopRuntimeConfigurationApi;
 	appshot: DesktopAppshotApi;
+	worktrees: DesktopWorktreesApi;
 }
 
 declare global {

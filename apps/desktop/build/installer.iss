@@ -88,6 +88,7 @@ Filename: "{app}\Atrix.exe"; Description: "{cm:LaunchProgram,Atrix}"; Flags: now
 Type: filesandordirs; Name: "{localappdata}\Atrix\versions"
 Type: filesandordirs; Name: "{localappdata}\Atrix\installer"
 Type: filesandordirs; Name: "{localappdata}\Atrix\staging"
+Type: filesandordirs; Name: "{localappdata}\Atrix\icons"
 Type: files; Name: "{localappdata}\Atrix\current.json"
 
 [Code]

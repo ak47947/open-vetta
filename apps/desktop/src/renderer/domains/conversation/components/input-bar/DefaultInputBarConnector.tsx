@@ -230,7 +230,7 @@ export const DefaultInputBarConnector = memo(function DefaultInputBarConnector(p
 		),
 		cancelPendingEditLabel: t("messageList.interrupt.cancel"),
 		contextMenu,
-		editor: { namespace: "chat-input" },
+		editor: { namespace: "chat-input", cwd: session.effectiveCwd || null },
 		leadingTools: [{ kind: "execution-mode", model: executionModeModel }],
 		executionModeInModelMenu: true,
 		trailingTools: contextUsageModel ? [{ kind: "context-usage", model: contextUsageModel }] : [],
@@ -256,7 +256,7 @@ export const DefaultInputBarConnector = memo(function DefaultInputBarConnector(p
 
 	return (
 		<InputBar model={model}>
-			<InputBarToolbar model={model}>
+			<InputBarToolbar model={model} leading={props.toolbarLeading}>
 				<PluginComposerActions
 					surface={session.activeSession ? "conversation" : "new-session"}
 					cwd={session.effectiveCwd || null}

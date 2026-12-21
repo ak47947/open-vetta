@@ -149,11 +149,13 @@ function ActiveTabIndicator({
 
 	const content = (
 		<>
+			{/* 激活页签的轮廓延续内容卡片的描边，必须和卡片同一个分量（border-border/60），
+			    否则上方的页签边比下方的卡片边亮，接缝处就断开了。 */}
 			{geometry && (
 				<svg
 					viewBox={`0 0 ${geometry.width} ${geometry.height}`}
 					aria-hidden
-					className="absolute top-0 overflow-visible fill-card stroke-border dark:fill-muted"
+					className="absolute top-0 overflow-visible fill-panel stroke-border/60"
 					data-connected-tab-outline
 					shapeRendering="geometricPrecision"
 					style={{
@@ -178,7 +180,7 @@ function ActiveTabIndicator({
 	// 否则轮廓整体下移 1px，下探量会多出一像素压到内容卡片上。
 	const indicatorProps = {
 		"aria-hidden": true,
-		className: "pointer-events-none absolute -inset-x-px -top-px -bottom-px rounded-t-lg bg-card dark:bg-muted",
+		className: "pointer-events-none absolute -inset-x-px -top-px -bottom-px rounded-t-lg bg-panel",
 		"data-active-tab-indicator": true,
 	};
 

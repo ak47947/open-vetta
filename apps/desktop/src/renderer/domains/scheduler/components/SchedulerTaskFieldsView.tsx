@@ -1,18 +1,24 @@
 import { ModelSelect } from "@shared/components/ModelSelect";
+import { Button } from "@shared/components/ui/button";
 import { TEXTAREA_FILL_CLASS } from "@vetta-org/ui";
 import { cn } from "@vetta-org/ui/utils";
 import { Switch } from "@vetta-org/ui/switch";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { AutomationNotifyWhen, AutomationRunTargetMode } from "../../../../shared/automation";
-import { NEW_SESSION_OPTION, type SchedulerTaskFieldsModel } from "../hooks/useSchedulerTaskFieldsModel";
+import {
+	AUTOMATION_PRECHECK_MAX_TIMEOUT_SECONDS,
+	type AutomationNotifyWhen,
+	type AutomationRunTargetMode,
+} from "../../../../shared/automation";
+import { NEW_SESSION_OPTION, NO_AGENT_OPTION, type SchedulerTaskFieldsModel } from "../hooks/useSchedulerTaskFieldsModel";
 import { AutomationPromptField } from "./AutomationPromptField";
-import { FieldGroup, FieldRow, RowSelect } from "./AutomationFieldRows";
+import { FieldGroup, FieldRow, RowSelect, rowInputClass } from "./AutomationFieldRows";
 import { ScheduleEditorView } from "./schedule-picker/ScheduleEditorView";
 
 export interface SchedulerTaskFieldsViewProps extends SchedulerTaskFieldsModel {
 	readonly promptMinHeight: number;
 	readonly showClaw: boolean;
+	readonly showAgent: boolean;
 }
 
 const RUN_MODES: readonly AutomationRunTargetMode[] = ["new-session", "same-session"];
@@ -28,12 +34,17 @@ export function SchedulerTaskFieldsView({
 	projectOptions,
 	sessionOptions,
 	sessionsLoading,
+	agentOptions,
+	agentLoading,
+	agentLoadFailed,
+	onRetryAgents,
 	scheduleKinds,
 	scheduleSummary,
 	webhooks,
 	templateVariables,
 	showEnabled,
 	showClaw,
+	showAgent,
 	onChange,
 	onPromptChange,
 	onScheduleKindChange,
@@ -104,6 +115,33 @@ export function SchedulerTaskFieldsView({
 						/>
 					</FieldRow>
 				)}
+				{showAgent && (draft.runMode === "new-session" || draft.sessionPath === null) && (
+					<FieldRow label={t("form.agent")} hint={t("form.agentHint")}>
+						{agentLoadFailed ? (
+							<div className="flex items-center gap-2">
+								<span role="status" className="text-[12px] text-destructive">
+									{t("form.agentLoadFailed")}
+								</span>
+								<Button type="button" variant="outline" size="sm" onClick={onRetryAgents}>
+									{t("form.agentRetry")}
+								</Button>
+							</div>
+						) : agentLoading ? (
+							<span role="status" className="text-[12px] text-muted-foreground">
+								{t("form.agentLoading")}
+							</span>
+						) : (
+							<RowSelect
+								ariaLabel={t("form.agent")}
+								options={agentOptions}
+								value={draft.agentProfileId ?? NO_AGENT_OPTION}
+								onChange={(agentProfileId) =>
+									onChange({ agentProfileId: agentProfileId === NO_AGENT_OPTION ? null : agentProfileId })
+								}
+							/>
+						)}
+					</FieldRow>
+				)}
 				<FieldRow label={t("form.model")}>
 					<ModelSelect
 						value={draft.model?.key ?? null}
@@ -153,6 +191,39 @@ export function SchedulerTaskFieldsView({
 					onKindChange={onScheduleKindChange}
 					onChange={(schedule) => onChange({ schedule })}
 				/>
+			</FieldGroup>
+
+			<FieldGroup title={t("form.sectionPrecheck")}>
+				<FieldRow label={t("form.precheckCommand")} hint={t("form.precheckHint")} stacked>
+					<input
+						type="text"
+						value={draft.precheckCommand}
+						onChange={(event) => onChange({ precheckCommand: event.target.value })}
+						aria-label={t("form.precheckCommand")}
+						placeholder={t("form.precheckCommandPlaceholder")}
+						className={cn("w-full font-mono text-[12px]", rowInputClass)}
+						spellCheck={false}
+					/>
+				</FieldRow>
+				<FieldRow label={t("form.precheckTimeout")} hint={t("form.precheckTimeoutHint")}>
+					<div className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+						<input
+							type="number"
+							min={1}
+							max={AUTOMATION_PRECHECK_MAX_TIMEOUT_SECONDS}
+							step={1}
+							value={draft.precheckTimeoutSeconds ?? ""}
+							onChange={(event) => {
+								const raw = event.target.value;
+								onChange({ precheckTimeoutSeconds: raw === "" ? null : Number(raw) });
+							}}
+							aria-label={t("form.precheckTimeout")}
+							placeholder={t("form.precheckTimeoutPlaceholder")}
+							className={cn("w-20 text-right tabular-nums", rowInputClass)}
+						/>
+						<span>{t("form.precheckTimeoutUnit")}</span>
+					</div>
+				</FieldRow>
 			</FieldGroup>
 
 			<FieldGroup title={t("form.sectionNotify")}>

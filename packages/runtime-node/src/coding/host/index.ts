@@ -28,6 +28,11 @@ export {
 	type NodeFileInspectionOperations,
 } from "./file-inspection.js";
 export {
+	type BashLocatorOptions,
+	findGitBash,
+	isWslBashLauncher,
+} from "./git-bash-locator.js";
+export {
 	createNodeBackgroundCommandHost,
 	createNodeForegroundCommandHost,
 	type NodeBackgroundCommandHostOptions,
@@ -36,12 +41,17 @@ export {
 } from "./local-command-host.js";
 export * from "./managed-executables/index.js";
 export {
+	classifyNodeShell,
 	createNodeShellEnvironment,
+	findExecutableOnPath,
+	findExecutableOnPathAsync,
 	getNodeShellCommandPrefix,
 	isWindowsPowerShellShell,
+	type NodeShellKind,
 	prependCommandPrefixes,
 	type ResolveNodeShellOptions,
 	resolveNodeShell,
+	resolveNodeShellCommandPrefix,
 	WINDOWS_POWERSHELL_UTF8_COMMAND_PREFIX,
 } from "./node-shell.js";
 export {
@@ -61,6 +71,15 @@ export {
 	type NodeHostSessionCommandEnvironmentOptions,
 } from "./session-command-environment.js";
 export {
+	type DetectShellCandidatesOptions,
+	detectShellCandidatePaths,
+	extractVersion,
+	type ProbeShellVersionsOptions,
+	probeShellPaths,
+	type ShellCandidate,
+	type ShellVersionProbeResult,
+} from "./shell-candidates.js";
+export {
 	createNodeHostCodingToolEnvironment,
 	type NodeHostCodingToolEnvironmentOptions,
 } from "./tool-environment.js";
@@ -69,3 +88,10 @@ export {
 	getNodeVettaDesktopCommandPort,
 	type NodeVettaDesktopCommandPortOptions,
 } from "./vetta-desktop-command-port.js";
+export {
+	isInternalWslDistro,
+	type ListWslDistrosOptions,
+	listWslDistros,
+	parseWslDistroList,
+	type WslDistro,
+} from "./wsl-distros.js";

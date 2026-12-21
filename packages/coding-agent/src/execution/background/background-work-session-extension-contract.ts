@@ -29,6 +29,11 @@ export const CODING_AGENT_BACKGROUND_TASK_KILL = defineSessionExtensionEndpoint<
 	"tasks.kill",
 );
 
+export const CODING_AGENT_BACKGROUND_TASK_OUTPUT_READ = defineSessionExtensionEndpoint<
+	{ readonly taskId: string },
+	string
+>(CODING_AGENT_BACKGROUND_WORK_EXTENSION_ID, "tasks.read-output");
+
 export const CODING_AGENT_SUBAGENTS_READ = defineSessionExtensionEndpoint<void, readonly CodingAgentSubagentSnapshot[]>(
 	CODING_AGENT_BACKGROUND_WORK_EXTENSION_ID,
 	"subagents.read",
@@ -67,7 +72,9 @@ const BackgroundCommandSnapshotSchema = Type.Object(
 		endedAt: Type.Optional(Type.Number()),
 		toolCallId: Type.Optional(Type.String()),
 		tail: Type.String(),
-		endedBy: Type.Optional(Type.Union([Type.Literal("caller"), Type.Literal("agent"), Type.Literal("dispose")])),
+		endedBy: Type.Optional(
+			Type.Union([Type.Literal("caller"), Type.Literal("agent"), Type.Literal("dispose"), Type.Literal("timeout")]),
+		),
 		kind: Type.Optional(Type.Union([Type.Literal("command"), Type.Literal("detached-process")])),
 		processGroupId: Type.Optional(Type.Number()),
 		detachedTaskId: Type.Optional(Type.String()),

@@ -1,6 +1,6 @@
 import { perfSendBegin, perfSendMark } from "@shared/lib/perf-send";
 import type { OpenSessionOptions, SendMessageOptions, SessionExecutionMode } from "@shared/store/atoms";
-import { pendingSessionSendAtom } from "@shared/store/atoms";
+import { pendingSessionSendAtom, selectedModelAtom } from "@shared/store/atoms";
 import { getDefaultStore } from "jotai";
 import { useCallback, useRef } from "react";
 import { dispatchConversationFeed } from "../../services/conversation-feed-store";
@@ -20,6 +20,15 @@ interface NewSessionSendOptions {
 	 * 不传则直接用 {@link NewSessionSendOptions.cwd}。
 	 */
 	readonly prepareCwd?: () => Promise<string | null>;
+	/**
+	 * 建会话前的 worktree 准备（ADR-0172）：交给 openSession 在导航并首帧绘制后执行，
+	 * 避免 git worktree add 与 setup 命令阻塞新会话页跳转。
+	 * undefined 表示照旧在项目目录运行，null 表示放弃本次发送。
+	 */
+	readonly prepareWorktree?: (
+		cwd: string,
+		onProgress?: (label: string | null) => void,
+	) => Promise<string | null | undefined>;
 	readonly openSession: (
 		cwd: string,
 		sessionPath?: string,
@@ -46,6 +55,7 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 		draftKey,
 		executionMode,
 		prepareCwd,
+		prepareWorktree,
 		openSession,
 		sendMessage,
 		agentProfileId,
@@ -74,12 +84,15 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 				let settled = false;
 				getDefaultStore().set(pendingSessionSendAtom, { messageId, interactionId });
 				// 发送意图确认后立即建立 assistant 草稿，头像/名称与暂停按钮同帧出现；
-				// 后续 session.create、订阅和 prompt 只负责让该草稿进入正式流式生命周期。
+				// 后续 worktree 准备、session.create、订阅和 prompt 只负责让该草稿进入正式流式生命周期。
 				dispatchConversationFeed({ type: "turn.pending", startedAt: Date.now() });
 				try {
 					await openSession(targetCwd, undefined, executionMode, {
 						interactionId,
 						...(agentProfileId ? { agentProfileId } : {}),
+						...(prepareWorktree
+							? { prepareWorktree: (onProgress) => prepareWorktree(targetCwd, onProgress) }
+							: {}),
 						newSessionDraftKey: draftKey,
 						newConversationSpace: targetCwd === defaultConversationCwd ? spaceId : undefined,
 						navigateBeforeCreate: true,
@@ -122,6 +135,7 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 			spaceId,
 			executionMode,
 			prepareCwd,
+			prepareWorktree,
 			openSession,
 			sendMessage,
 		],
@@ -131,6 +145,7 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 		async (objective) => {
 			if (sendingRef.current) return null;
 			sendingRef.current = true;
+			const modelKey = getDefaultStore().get(selectedModelAtom);
 			const interactionId = perfSendBegin("new-session-goal");
 			perfSendMark("new-session-goal-submit", interactionId);
 			try {
@@ -139,14 +154,18 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 				let startPromise: ReturnType<StartNewSessionGoal> | undefined;
 				await openSession(targetCwd, undefined, executionMode, {
 					interactionId,
+					...(modelKey ? { initialGoalModelKey: modelKey } : {}),
 					...(agentProfileId ? { agentProfileId } : {}),
+					...(prepareWorktree ? { prepareWorktree: (onProgress) => prepareWorktree(targetCwd, onProgress) } : {}),
 					newSessionDraftKey: draftKey,
 					newConversationSpace: targetCwd === defaultConversationCwd ? spaceId : undefined,
 					navigateBeforeCreate: true,
 					onPromptReady: (sessionId) => {
-						startPromise = window.vetta.session
-							.startGoal(sessionId, objective)
-							.then((state) => ({ sessionId, state }));
+						startPromise = (async () => {
+							if (modelKey) await window.vetta.session.updateSettings(sessionId, { modelKey });
+							const state = await window.vetta.session.startGoal(sessionId, objective);
+							return { sessionId, state };
+						})();
 						return startPromise;
 					},
 				});
@@ -155,7 +174,17 @@ export function useNewSessionSend(options: NewSessionSendOptions): {
 				sendingRef.current = false;
 			}
 		},
-		[agentProfileId, cwd, defaultConversationCwd, draftKey, spaceId, executionMode, openSession, prepareCwd],
+		[
+			agentProfileId,
+			cwd,
+			defaultConversationCwd,
+			draftKey,
+			spaceId,
+			executionMode,
+			openSession,
+			prepareCwd,
+			prepareWorktree,
+		],
 	);
 
 	return { send, startGoal };

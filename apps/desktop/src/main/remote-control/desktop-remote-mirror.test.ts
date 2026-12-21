@@ -1,5 +1,10 @@
 import type { Message } from "@vetta/ai";
-import type { RemoteEventName, RemoteRequest } from "@vetta/remote-control";
+import type {
+	RemoteEventName,
+	RemoteRequest,
+	RemoteSessionSummary,
+	RemoteSessionWorktree,
+} from "@vetta/remote-control";
 import type {
 	HistoryEntry,
 	PromptAttachmentRef,
@@ -10,9 +15,14 @@ import type {
 } from "@vetta/runtime-core";
 import { describe, expect, it } from "vitest";
 import type { DesktopSessionHistoryInfo } from "../../shared/session-access.js";
+import type { SharedSpaceData } from "../../shared/spaces-ipc.js";
 import type { DesktopConversationSession } from "../conversations/desktop-conversation-service.js";
 import { DesktopUserQuestionBroker } from "../conversations/user-question-broker.js";
-import { DesktopRemoteMirror, type RemoteMirrorRuntime } from "./desktop-remote-mirror.js";
+import {
+	DesktopRemoteMirror,
+	type DesktopRemoteMirrorOptions,
+	type RemoteMirrorRuntime,
+} from "./desktop-remote-mirror.js";
 import { RemoteOperationError } from "./remote-error-mapping.js";
 import { keyForPath } from "./remote-transcript.js";
 
@@ -119,10 +129,22 @@ class FakeRuntime implements RemoteMirrorRuntime {
 	}
 }
 
-function harness() {
+function harness(
+	initialSpaces?: SharedSpaceData,
+	options: {
+		failAssign?: boolean;
+		worktreeLabel?: (cwd: string) => RemoteSessionWorktree | undefined;
+		pluginViews?: DesktopRemoteMirrorOptions["pluginViews"];
+	} = {},
+) {
+	const worktreeListeners = new Set<() => void>();
+	let spaceData = initialSpaces;
+	const spaceListeners = new Set<() => void>();
+	const assigned: Array<{ path: string; spaceId: string }> = [];
 	const runtime = new FakeRuntime();
 	const broker = new DesktopUserQuestionBroker();
 	const emitted: Emitted[] = [];
+	const emittedTo: Array<Emitted & { deviceId: string }> = [];
 	const prompts: Array<{
 		sessionId: string;
 		text: string;
@@ -139,6 +161,8 @@ function harness() {
 	const deleted = new Set<string>();
 	const pins = new Map<string, number>();
 	const pinListeners = new Set<() => void>();
+	const archives = new Map<string, number>();
+	const archiveListeners = new Set<() => void>();
 	const catalogListeners = new Set<() => void>();
 	const entries = (cwd: string): DesktopSessionHistoryInfo[] =>
 		listedEntries(cwd)
@@ -212,6 +236,9 @@ function harness() {
 		emit: async (name, payload, sessionId) => {
 			emitted.push({ name, payload, sessionId });
 		},
+		emitTo: async (deviceId, name, payload, sessionId) => {
+			emittedTo.push({ deviceId, name, payload, sessionId });
+		},
 		deviceStatus: () => ({ deviceName: "MacBook", lanEndpoints: [], relayEnabled: true, runningSessionCount: 0 }),
 		saveUpload: async (sessionKey, upload) => {
 			uploads.push({ sessionKey, kind: upload.kind, name: upload.name, bytes: upload.bytes.byteLength });
@@ -247,15 +274,51 @@ function harness() {
 				return () => pinListeners.delete(listener);
 			},
 		},
+		archives: {
+			list: () => archives,
+			onChanged: (listener) => {
+				archiveListeners.add(listener);
+				return () => archiveListeners.delete(listener);
+			},
+		},
 		onCatalogChanged: (listener) => {
 			catalogListeners.add(listener);
 			return () => catalogListeners.delete(listener);
 		},
+		...(initialSpaces
+			? {
+					spaces: {
+						read: async () => spaceData ?? initialSpaces,
+						assignConversation: async (path: string, spaceId: string) => {
+							if (options.failAssign) throw new Error("disk full");
+							assigned.push({ path, spaceId });
+							const current = spaceData ?? initialSpaces;
+							spaceData = { ...current, conversations: { ...current.conversations, [path]: spaceId } };
+						},
+						onChanged: (listener: () => void) => {
+							spaceListeners.add(listener);
+							return () => spaceListeners.delete(listener);
+						},
+					},
+				}
+			: {}),
+		...(options.worktreeLabel
+			? {
+					worktrees: {
+						label: (cwd: string) => options.worktreeLabel?.(cwd),
+						onChanged: (listener: () => void) => {
+							worktreeListeners.add(listener);
+							return () => worktreeListeners.delete(listener);
+						},
+					},
+				}
+			: {}),
+		...(options.pluginViews ? { pluginViews: options.pluginViews } : {}),
 		coalesceMs: 5,
 		listRefreshMs: 5,
 	});
-	const request = (method: RemoteRequest["method"], payload?: unknown, sessionId?: string) =>
-		mirror.handleRequest({ type: "request", requestId: "r", method, payload, sessionId });
+	const request = (method: RemoteRequest["method"], payload?: unknown, sessionId?: string, deviceId?: string) =>
+		mirror.handleRequest({ type: "request", requestId: "r", method, payload, sessionId }, deviceId);
 	const changeCatalog = () => {
 		for (const listener of catalogListeners) listener();
 	};
@@ -263,6 +326,7 @@ function harness() {
 		runtime,
 		broker,
 		emitted,
+		emittedTo,
 		prompts,
 		uploads,
 		mirror,
@@ -270,7 +334,19 @@ function harness() {
 		names,
 		deleted,
 		pins,
+		archives,
+		changeArchives: () => {
+			for (const listener of archiveListeners) listener();
+		},
 		changeCatalog,
+		changeWorktrees: () => {
+			for (const listener of worktreeListeners) listener();
+		},
+		assigned,
+		changeSpaces: (next: SharedSpaceData) => {
+			spaceData = next;
+			for (const listener of spaceListeners) listener();
+		},
 		skillScopes,
 		fileCalls,
 	};
@@ -296,6 +372,31 @@ describe("DesktopRemoteMirror", () => {
 			["对话", "conversation", 1],
 			["project", "project", 1],
 		]);
+		mirror.stop();
+	});
+
+	it("tells the phone which sessions run in a worktree, and when that worktree is gone", async () => {
+		let label: RemoteSessionWorktree = { branch: "vetta/fix-login" };
+		const { mirror, request, emitted, changeWorktrees } = harness(undefined, {
+			worktreeLabel: (cwd) => (cwd === PROJECT_CWD ? label : undefined),
+		});
+		await mirror.start();
+		const listed = (await request("session.list")) as { sessions: RemoteSessionSummary[] };
+		expect(listed.sessions.map((session) => [session.projectName, session.worktree])).toEqual([
+			["对话", undefined],
+			["project", { branch: "vetta/fix-login" }],
+		]);
+
+		label = { removed: true };
+		emitted.length = 0;
+		changeWorktrees();
+		await flush();
+		const pushed = emitted.find((event) => event.name === "session.list")?.payload as {
+			sessions: RemoteSessionSummary[];
+		};
+		expect(pushed.sessions.find((session) => session.projectName === "project")?.worktree).toEqual({
+			removed: true,
+		});
 		mirror.stop();
 	});
 
@@ -325,6 +426,36 @@ describe("DesktopRemoteMirror", () => {
 		expect(skillScopes).toEqual([PROJECT_CWD, undefined, undefined, undefined]);
 	});
 
+	it("sends the first piece of a reply at once and batches the rest of each window", async () => {
+		const { mirror, request, runtime, emitted } = harness();
+		await mirror.start();
+		await request("session.list");
+		await request("session.open", undefined, keyForPath(CONVERSATION_PATH));
+		const deltas = () =>
+			emitted
+				.filter((event) => (event.payload as { kind?: string }).kind === "assistant_delta")
+				.map((event) => (event.payload as { text: string }).text);
+		const say = (delta: string) =>
+			runtime.emit("rt-chat", { channel: "assistant", type: "text_delta", contentIndex: 0, delta } as never);
+
+		say("A");
+		await Promise.resolve();
+		expect(deltas()).toEqual(["A"]);
+		say("B");
+		say("C");
+		await Promise.resolve();
+		expect(deltas()).toEqual(["A"]);
+		await flush();
+		expect(deltas()).toEqual(["A", "BC"]);
+
+		// After a quiet window the next piece is immediate again.
+		await flush();
+		say("D");
+		await Promise.resolve();
+		expect(deltas()).toEqual(["A", "BC", "D"]);
+		mirror.stop();
+	});
+
 	it("runs a phone-originated turn: echoes the prompt, streams coalesced text and tool phases, ends the turn", async () => {
 		const { mirror, request, runtime, emitted, prompts } = harness();
 		await mirror.start();
@@ -351,7 +482,8 @@ describe("DesktopRemoteMirror", () => {
 		runtime.messages.set("rt-chat", [{ role: "user", content: "继续", timestamp: 5 } as Message]);
 		runtime.emit("rt-chat", { type: "session.lifecycle", phase: "agent_start" } as never);
 		runtime.emit("rt-chat", { channel: "assistant", type: "text_delta", contentIndex: 0, delta: "好" } as never);
-		runtime.emit("rt-chat", { channel: "assistant", type: "text_delta", contentIndex: 0, delta: "的，" } as never);
+		runtime.emit("rt-chat", { channel: "assistant", type: "text_delta", contentIndex: 0, delta: "的" } as never);
+		runtime.emit("rt-chat", { channel: "assistant", type: "text_delta", contentIndex: 0, delta: "，" } as never);
 		runtime.emit("rt-chat", {
 			type: "tool.start",
 			toolCallId: "t1",
@@ -379,7 +511,9 @@ describe("DesktopRemoteMirror", () => {
 			.filter((event) => event.name !== "session.list")
 			.map((event) => `${event.name}:${JSON.stringify(event.payload)}`);
 		expect(names.filter((name) => name.includes('"kind":"user"'))).toEqual([]);
-		expect(names).toContain('session.message:{"kind":"assistant_delta","text":"好的，"}');
+		// The first piece goes out at once; what follows inside the window is batched.
+		expect(names).toContain('session.message:{"kind":"assistant_delta","text":"好"}');
+		expect(names).toContain('session.message:{"kind":"assistant_delta","text":"的，"}');
 		expect(names).toContain(
 			'session.tool:{"toolCallId":"t1","toolName":"web_search","phase":"started","args":"{\\"q\\":\\"x\\"}"}',
 		);
@@ -497,6 +631,37 @@ describe("DesktopRemoteMirror", () => {
 		mirror.stop();
 	});
 
+	it("keeps an upload usable when the prompt is refused as busy, and gives it to only one prompt after that", async () => {
+		const { mirror, request, prompts, runtime } = harness();
+		await mirror.start();
+		await request("session.list");
+		const key = keyForPath(CONVERSATION_PATH);
+		const { uploadId } = (await request(
+			"session.upload",
+			{ kind: "file", name: "notes.txt", mimeType: "text/plain", data: Buffer.from("hello").toString("base64") },
+			key,
+		)) as { uploadId: string };
+		const send = () => request("session.prompt", { text: "看看这个", attachments: [uploadId] }, key);
+
+		runtime.streaming.add("rt-chat");
+		await expect(send()).rejects.toMatchObject({ code: "busy" });
+		await expect(send()).rejects.toMatchObject({ code: "busy" });
+		expect(prompts).toEqual([]);
+
+		runtime.streaming.delete("rt-chat");
+		const [first, second] = await Promise.allSettled([send(), send()]);
+		expect(first).toMatchObject({ status: "fulfilled", value: { accepted: true } });
+		expect(second).toMatchObject({ status: "rejected", reason: { code: "not_found" } });
+		expect(prompts).toEqual([
+			{
+				sessionId: "rt-chat",
+				text: "看看这个",
+				attachments: [{ kind: "file", path: "/uploads/1/notes.txt" }],
+			},
+		]);
+		mirror.stop();
+	});
+
 	it("refuses uploads that are empty, oversized, or used from another session", async () => {
 		const { mirror, request } = harness();
 		await mirror.start();
@@ -602,6 +767,31 @@ describe("DesktopRemoteMirror", () => {
 		mirror.stop();
 	});
 
+	it("hides desktop-archived sessions from phone session.list and restores them on unarchive", async () => {
+		const { mirror, request, emitted, archives, changeArchives } = harness();
+		await mirror.start();
+		const initial = (await request("session.list")) as { sessions: Array<{ id: string }> };
+		const chatKey = keyForPath(CONVERSATION_PATH);
+		expect(initial.sessions.some((session) => session.id === chatKey)).toBe(true);
+
+		archives.set(CONVERSATION_PATH, 100);
+		changeArchives();
+		await flush();
+		const afterArchive = emitted.filter((event) => event.name === "session.list");
+		expect(afterArchive).toHaveLength(1);
+		const archivedPayload = afterArchive[0]?.payload as { sessions: Array<{ id: string }> };
+		expect(archivedPayload.sessions.some((session) => session.id === chatKey)).toBe(false);
+
+		archives.delete(CONVERSATION_PATH);
+		changeArchives();
+		await flush();
+		const afterUnarchive = emitted.filter((event) => event.name === "session.list");
+		expect(afterUnarchive).toHaveLength(2);
+		const unarchivedPayload = afterUnarchive[1]?.payload as { sessions: Array<{ id: string }> };
+		expect(unarchivedPayload.sessions.some((session) => session.id === chatKey)).toBe(true);
+		mirror.stop();
+	});
+
 	it("deletes an idle session and forgets it, but refuses one mid-turn", async () => {
 		const { mirror, request, runtime, deleted } = harness();
 		await mirror.start();
@@ -667,12 +857,318 @@ describe("DesktopRemoteMirror", () => {
 		mirror.stop();
 	});
 
+	it("answers tool.call with the whole arguments and result, and no result while the call runs", async () => {
+		const { mirror, request, runtime } = harness();
+		await mirror.start();
+		await request("session.list");
+		const key = keyForPath(CONVERSATION_PATH);
+		await request("session.open", undefined, key);
+		const view = { type: "form", fields: Array.from({ length: 80 }, (_, id) => ({ id, label: `字段 ${id}` })) };
+		runtime.messages.set("rt-chat", [
+			{
+				role: "assistant",
+				content: [
+					{ type: "toolCall", id: "t1", name: "render_ui", arguments: { view } },
+					{ type: "toolCall", id: "t2", name: "render_ui", arguments: { view: "pending" } },
+				],
+				stopReason: "toolUse",
+				timestamp: 4,
+			} as unknown as Message,
+			{
+				role: "toolResult",
+				toolCallId: "t1",
+				toolName: "render_ui",
+				content: [{ type: "text", text: "rendered" }],
+				isError: false,
+				timestamp: 5,
+			} as Message,
+		]);
+
+		expect(await request("tool.call", { toolCallId: "t1" }, key)).toEqual({
+			toolCallId: "t1",
+			toolName: "render_ui",
+			args: JSON.stringify({ view }),
+			result: "rendered",
+			isError: false,
+		});
+		expect(await request("tool.call", { toolCallId: "t2" }, key)).toEqual({
+			toolCallId: "t2",
+			toolName: "render_ui",
+			args: JSON.stringify({ view: "pending" }),
+		});
+		await expect(request("tool.call", { toolCallId: "t9" }, key)).rejects.toMatchObject({ code: "not_found" });
+		await expect(request("tool.call", {}, key)).rejects.toMatchObject({ code: "invalid_frame" });
+		mirror.stop();
+	});
+
+	describe("plugin views", () => {
+		const views = { hostVersion: "abc", views: [] };
+		function stub() {
+			const listeners = new Set<() => void>();
+			const calls: string[] = [];
+			return {
+				listeners,
+				calls,
+				host: {
+					snapshot: async () => views,
+					asset: async (payload: unknown) => {
+						calls.push(`asset:${JSON.stringify(payload)}`);
+						return { data: "", offset: 0, size: 0, mimeType: "text/plain" };
+					},
+					call: async (payload: unknown) => {
+						calls.push(`call:${JSON.stringify(payload)}`);
+						return { result: null };
+					},
+					onChanged: (listener: () => void) => {
+						listeners.add(listener);
+						return () => listeners.delete(listener);
+					},
+				},
+			};
+		}
+
+		it("answers the plugin requests from the views host and pushes the list when it changes", async () => {
+			const { host, listeners, calls } = stub();
+			const { mirror, request } = harness(undefined, { pluginViews: host });
+			expect(listeners.size).toBe(0);
+			await mirror.start();
+			expect(listeners.size).toBe(1);
+
+			expect(await request("plugin.views")).toEqual(views);
+			await request("plugin.asset", { revision: "abc", path: "index.html" });
+			await request("plugin.call", { pluginId: "p", method: "storage.list", args: [] });
+			expect(calls).toEqual([
+				'asset:{"revision":"abc","path":"index.html"}',
+				'call:{"pluginId":"p","method":"storage.list","args":[]}',
+			]);
+
+			for (const listener of listeners) listener();
+			await flush();
+			mirror.stop();
+			expect(listeners.size).toBe(0);
+		});
+
+		it("pushes a changed list only to phones that asked for the plugin views", async () => {
+			const { host, listeners } = stub();
+			const { mirror, request, emitted, emittedTo } = harness(undefined, { pluginViews: host });
+			await mirror.start();
+			const change = async () => {
+				for (const listener of listeners) listener();
+				await flush();
+			};
+
+			// Nobody asked: a released phone app does not know the event and would drop the link.
+			await change();
+			expect(emittedTo).toEqual([]);
+
+			await request("plugin.views", undefined, undefined, "new-phone");
+			await request("session.list", undefined, undefined, "old-phone");
+			await change();
+			expect(emittedTo).toEqual([
+				{ deviceId: "new-phone", name: "plugin.views", payload: views, sessionId: undefined },
+			]);
+			// Never a broadcast, which the hub journals and replays for every online device.
+			expect(emitted.filter((event) => event.name === "plugin.views")).toEqual([]);
+
+			// A phone that went offline asks again when it comes back.
+			emittedTo.length = 0;
+			mirror.forgetDevice("new-phone");
+			await change();
+			expect(emittedTo).toEqual([]);
+			mirror.stop();
+		});
+
+		it("answers not_found where the plugin runtime is not wired in", async () => {
+			const { mirror, request } = harness();
+			await mirror.start();
+			for (const method of ["plugin.views", "plugin.asset", "plugin.call"] as const) {
+				await expect(request(method, {})).rejects.toMatchObject({ code: "not_found" });
+			}
+			mirror.stop();
+		});
+	});
+
 	it("creates a session in the conversation root by default and returns its summary", async () => {
 		const { mirror, request } = harness();
 		await mirror.start();
 		const created = (await request("session.create")) as { session: { id: string; projectName: string } };
 		expect(created.session.projectName).toBe("对话");
 		expect(created.session.id).toMatch(/^[0-9a-f]{24}$/);
+		mirror.stop();
+	});
+
+	describe("workspaces", () => {
+		const WORK = { id: "work", name: "Work", icon: { kind: "solar", value: "code" } };
+		const SPACES: SharedSpaceData = {
+			spaces: [
+				WORK,
+				{ id: "fun", name: "Fun", icon: { kind: "emoji", value: "🎮" } },
+				{ id: "odd", name: "Odd", icon: { kind: "image", value: "x.png" } },
+			],
+			projects: { [PROJECT_CWD]: "fun" },
+			conversations: { [CONVERSATION_PATH]: "work" },
+		};
+		type Listed = { projects: Array<Record<string, unknown>>; spaces?: unknown };
+
+		it("sends custom workspaces and per-project spaceId, dropping icon kinds phones cannot draw", async () => {
+			const { mirror, request } = harness(SPACES);
+			await mirror.start();
+			const listed = (await request("project.list")) as Listed;
+			expect(listed.spaces).toEqual([WORK, { id: "fun", name: "Fun", icon: { kind: "emoji", value: "🎮" } }]);
+			expect(listed.projects.map((project) => [project.kind, project.spaceId])).toEqual([
+				["conversation", undefined],
+				["project", "fun"],
+			]);
+			mirror.stop();
+		});
+
+		it("puts spaceId on conversation sessions by their own path and on project sessions by their project", async () => {
+			const { mirror, request } = harness(SPACES);
+			await mirror.start();
+			const { sessions } = (await request("session.list")) as { sessions: Array<Record<string, unknown>> };
+			expect(sessions.map((session) => [session.id, session.spaceId])).toEqual([
+				[keyForPath(CONVERSATION_PATH), "work"],
+				[keyForPath(PROJECT_PATH), "fun"],
+			]);
+			mirror.stop();
+		});
+
+		it("omits spaceId for main-workspace rows and for memberships to workspaces that are gone", async () => {
+			const { mirror, request } = harness({
+				...SPACES,
+				projects: { [PROJECT_CWD]: "deleted" },
+				conversations: {},
+			});
+			await mirror.start();
+			const { sessions } = (await request("session.list")) as { sessions: Array<Record<string, unknown>> };
+			expect(sessions.every((session) => !("spaceId" in session))).toBe(true);
+			const listed = (await request("project.list")) as Listed;
+			expect(listed.projects.every((project) => !("spaceId" in project))).toBe(true);
+			mirror.stop();
+		});
+
+		it("files a new conversation under the chosen workspace and reports it in the summary", async () => {
+			const { mirror, request, assigned } = harness(SPACES);
+			await mirror.start();
+			const created = (await request("session.create", { spaceId: "work" })) as {
+				session: { projectName: string; spaceId?: string };
+			};
+			expect(assigned).toEqual([{ path: `${CONVERSATION_CWD}/.vetta/sessions/new.jsonl`, spaceId: "work" }]);
+			expect(created.session).toMatchObject({ projectName: "对话", spaceId: "work" });
+			mirror.stop();
+		});
+
+		it("ignores main, unknown ids, and projects when creating a session", async () => {
+			const { mirror, request, assigned } = harness(SPACES);
+			await mirror.start();
+			await request("session.create", { spaceId: "main" });
+			await request("session.create", { spaceId: "nope" });
+			await request("session.create", { spaceId: 7 });
+			await request("session.create", { projectCwd: PROJECT_CWD, spaceId: "work" });
+			await request("session.create");
+			expect(assigned).toEqual([]);
+			mirror.stop();
+		});
+
+		it("still creates the session when filing it fails", async () => {
+			const { mirror, request } = harness(SPACES);
+			await mirror.start();
+			(
+				mirror as unknown as { options: { spaces: { assignConversation: () => Promise<void> } } }
+			).options.spaces.assignConversation = async () => {
+				throw new Error("disk full");
+			};
+			const created = (await request("session.create", { spaceId: "work" })) as { session: { id: string } };
+			expect(created.session.id).toMatch(/^[0-9a-f]{24}$/);
+			mirror.stop();
+		});
+
+		it("refreshes the phone's list when workspaces change on the desktop", async () => {
+			const { mirror, emitted, changeSpaces } = harness(SPACES);
+			await mirror.start();
+			changeSpaces({ ...SPACES, conversations: { [CONVERSATION_PATH]: "fun" } });
+			await flush();
+			const refresh = emitted.find((event) => event.name === "session.list");
+			const sessions = (refresh?.payload as { sessions: Array<Record<string, unknown>> }).sessions;
+			expect(sessions.find((session) => session.id === keyForPath(CONVERSATION_PATH))?.spaceId).toBe("fun");
+			mirror.stop();
+		});
+
+		it("behaves exactly as before when the desktop has no custom workspaces", async () => {
+			for (const spaces of [undefined, { spaces: [], projects: {}, conversations: {} }]) {
+				const { mirror, request, assigned } = harness(spaces);
+				await mirror.start();
+				const listed = (await request("project.list")) as Listed;
+				expect("spaces" in listed).toBe(false);
+				expect(listed.projects.every((project) => !("spaceId" in project))).toBe(true);
+				const { sessions } = (await request("session.list")) as { sessions: Array<Record<string, unknown>> };
+				expect(sessions.every((session) => !("spaceId" in session))).toBe(true);
+				await request("session.create", { spaceId: "work" });
+				expect(assigned).toEqual([]);
+				mirror.stop();
+			}
+		});
+	});
+
+	it("coalesces rapid toolcall_delta and tool.update events and preserves final toolcall_end / tool.end", async () => {
+		const { mirror, request, runtime, emitted } = harness();
+		await mirror.start();
+		await request("session.list");
+		const key = keyForPath(CONVERSATION_PATH);
+		await request("session.open", undefined, key);
+		emitted.length = 0;
+
+		for (let i = 1; i <= 20; i += 1) {
+			runtime.emit("rt-chat", {
+				channel: "assistant",
+				type: "toolcall_delta",
+				contentIndex: 0,
+				partial: {
+					content: [{ type: "toolCall", id: "tc-1", name: "write", arguments: { step: i } }],
+				},
+			} as never);
+		}
+		// Leading edge sends the first chunk immediately; intermediate bursts wait for the coalesce window.
+		const toolEventsBeforeEnd = emitted.filter((e) => e.name === "session.tool");
+		expect(toolEventsBeforeEnd).toHaveLength(1);
+		expect(toolEventsBeforeEnd[0]?.payload).toMatchObject({
+			toolCallId: "tc-1",
+			phase: "generating",
+			args: '{"step":1}',
+		});
+
+		// toolcall_end drops the pending intermediate delta and emits the final arguments once.
+		runtime.emit("rt-chat", {
+			channel: "assistant",
+			type: "toolcall_end",
+			contentIndex: 0,
+			partial: {
+				content: [{ type: "toolCall", id: "tc-1", name: "write", arguments: { step: 21 } }],
+			},
+		} as never);
+		await flush();
+		const generating = emitted
+			.filter((e) => e.name === "session.tool")
+			.map((e) => (e.payload as { args?: string }).args);
+		expect(generating).toEqual(['{"step":1}', '{"step":21}']);
+
+		// Rapid tool.update bursts also coalesce to leading + trailing latest snapshot.
+		emitted.length = 0;
+		for (let i = 1; i <= 15; i += 1) {
+			runtime.emit("rt-chat", {
+				channel: "runtime",
+				type: "tool.update",
+				toolCallId: "tc-1",
+				toolName: "bash",
+				partialResult: `line ${i}`,
+			} as never);
+		}
+		expect(emitted.filter((e) => e.name === "session.tool")).toHaveLength(1);
+		await flush();
+		const updated = emitted
+			.filter((e) => e.name === "session.tool")
+			.map((e) => (e.payload as { result?: string }).result);
+		expect(updated).toEqual(["line 1", "line 15"]);
 		mirror.stop();
 	});
 

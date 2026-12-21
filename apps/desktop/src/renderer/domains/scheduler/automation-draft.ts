@@ -1,12 +1,14 @@
 import type { SelectedSkill } from "@shared/store/atoms";
-import type {
-	AutomationModel,
-	AutomationNotifyWhen,
-	AutomationRunTargetMode,
-	AutomationSchedule,
-	AutomationTaskInput,
-	AutomationTaskPatch,
-	ScheduledTask,
+import {
+	AUTOMATION_PRECHECK_MAX_TIMEOUT_SECONDS,
+	type AutomationModel,
+	type AutomationNotifyWhen,
+	type AutomationPrecheck,
+	type AutomationRunTargetMode,
+	type AutomationSchedule,
+	type AutomationTaskInput,
+	type AutomationTaskPatch,
+	type ScheduledTask,
 } from "../../../shared/automation";
 import { defaultScheduleFor } from "./components/schedule-picker/automation-schedule";
 
@@ -21,6 +23,12 @@ export interface AutomationDraft {
 	readonly sessionPath: string | null;
 	/** null 即「跟随默认模型」。 */
 	readonly model: AutomationModel | null;
+	/** null 即不指定智能体（普通会话）。 */
+	readonly agentProfileId: string | null;
+	/** 留空即不设运行条件。 */
+	readonly precheckCommand: string;
+	/** null 即使用默认超时（30 秒）。 */
+	readonly precheckTimeoutSeconds: number | null;
 	readonly notifyEnabled: boolean;
 	readonly webhookIds: readonly string[];
 	readonly notifyWhen: AutomationNotifyWhen;
@@ -44,6 +52,9 @@ export function emptyAutomationDraft(defaults: AutomationDraftDefaults): Automat
 		projectCwd: defaults.conversationCwd,
 		sessionPath: null,
 		model: null,
+		agentProfileId: null,
+		precheckCommand: "",
+		precheckTimeoutSeconds: null,
 		notifyEnabled: false,
 		webhookIds: [],
 		notifyWhen: "always",
@@ -69,6 +80,9 @@ export function automationDraftFrom(
 		projectCwd: target?.projectCwd ?? base.projectCwd,
 		sessionPath: target?.mode === "same-session" ? target.sessionPath : null,
 		model: source.model ?? null,
+		agentProfileId: source.agentProfileId ?? null,
+		precheckCommand: source.precheck?.command ?? "",
+		precheckTimeoutSeconds: source.precheck?.timeoutSeconds ?? null,
 		notifyEnabled: Boolean(source.notification),
 		webhookIds: source.notification?.webhookIds ?? base.webhookIds,
 		notifyWhen: source.notification?.when ?? base.notifyWhen,
@@ -101,11 +115,30 @@ export function canSubmitAutomationDraft(draft: AutomationDraft): boolean {
 	if (draft.schedule.kind === "custom" && draft.schedule.cron.trim().split(/\s+/).length !== 5) return false;
 	if (draft.schedule.kind === "weekly" && draft.schedule.weekdays.length === 0) return false;
 	if (draft.schedule.kind === "monthly" && draft.schedule.days.length === 0) return false;
+	if (draft.precheckCommand.trim()) {
+		const timeout = draft.precheckTimeoutSeconds;
+		if (
+			timeout !== null &&
+			(!Number.isInteger(timeout) || timeout < 1 || timeout > AUTOMATION_PRECHECK_MAX_TIMEOUT_SECONDS)
+		) {
+			return false;
+		}
+	}
 	if (draft.notifyEnabled && (draft.webhookIds.length === 0 || !draft.template.trim())) return false;
 	return true;
 }
 
+function automationDraftPrecheck(draft: AutomationDraft): AutomationPrecheck | undefined {
+	const command = draft.precheckCommand.trim();
+	if (!command) return undefined;
+	return {
+		command,
+		...(draft.precheckTimeoutSeconds !== null ? { timeoutSeconds: draft.precheckTimeoutSeconds } : {}),
+	};
+}
+
 export function automationDraftToInput(draft: AutomationDraft): AutomationTaskInput {
+	const precheck = automationDraftPrecheck(draft);
 	return {
 		name: automationDraftName(draft),
 		prompt: draft.prompt.trim(),
@@ -115,6 +148,8 @@ export function automationDraftToInput(draft: AutomationDraft): AutomationTaskIn
 				? { mode: "new-session", projectCwd: draft.projectCwd }
 				: { mode: "same-session", projectCwd: draft.projectCwd, sessionPath: draft.sessionPath },
 		...(draft.model ? { model: draft.model } : {}),
+		...(draft.agentProfileId ? { agentProfileId: draft.agentProfileId } : {}),
+		...(precheck ? { precheck } : {}),
 		...(draft.notifyEnabled
 			? { notification: { webhookIds: [...draft.webhookIds], when: draft.notifyWhen, template: draft.template } }
 			: {}),
@@ -129,6 +164,8 @@ export function automationDraftToPatch(draft: AutomationDraft): AutomationTaskPa
 	return {
 		...input,
 		model: input.model ?? null,
+		agentProfileId: input.agentProfileId ?? null,
+		precheck: input.precheck ?? null,
 		notification: input.notification ?? null,
 		notifyClaw: draft.notifyClaw,
 	};

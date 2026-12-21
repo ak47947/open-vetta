@@ -33,7 +33,10 @@ export type CodingAgentSessionInitializationProfile = Pick<
 	| "promptResourceSource"
 	| "promptSettingsSource"
 	| "resolveCompactionSettings"
+	| "resolveModelForCall"
 	| "resolveToolDisclosure"
+	| "resolveCodemodeLevel"
+	| "codemodeSandboxAssets"
 	| "readSessionAssistancePreference"
 	| "resolveModePrompt"
 	| "resolvePromptResource"
@@ -87,7 +90,10 @@ export function createCodingAgentSessionInitializationProfile(
 		promptResourceSource: options.promptResourceSource,
 		promptSettingsSource: options.promptSettingsSource,
 		resolveCompactionSettings: options.resolveCompactionSettings,
+		resolveModelForCall: options.resolveModelForCall,
 		resolveToolDisclosure: options.resolveToolDisclosure,
+		resolveCodemodeLevel: options.resolveCodemodeLevel,
+		codemodeSandboxAssets: options.codemodeSandboxAssets,
 		readSessionAssistancePreference: options.readSessionAssistancePreference,
 		resolveModePrompt: options.resolveModePrompt,
 		resolvePromptResource: options.resolvePromptResource,

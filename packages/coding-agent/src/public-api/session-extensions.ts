@@ -24,6 +24,7 @@ export {
 } from "../composition/tool-surface/mcp-session-extension-contract.js";
 export {
 	CODING_AGENT_BACKGROUND_TASK_KILL,
+	CODING_AGENT_BACKGROUND_TASK_OUTPUT_READ,
 	CODING_AGENT_BACKGROUND_TASKS_CLEAR_FINISHED,
 	CODING_AGENT_BACKGROUND_TASKS_OBSERVATION,
 	CODING_AGENT_BACKGROUND_TASKS_READ,
@@ -33,6 +34,12 @@ export {
 	CODING_AGENT_WORK_STOP_ALL,
 	readCodingAgentBackgroundTasksObservation,
 } from "../execution/background/background-work-session-extension-contract.js";
+export {
+	CODING_AGENT_BACKGROUND_TASK_NOTIFICATION,
+	type CodingAgentBackgroundTaskNotification,
+	type CodingAgentBackgroundTaskOutcome,
+	readCodingAgentBackgroundTaskNotification,
+} from "../execution/background/notification.js";
 export {
 	CODING_AGENT_GOAL_CLEAR,
 	CODING_AGENT_GOAL_CREATE,
@@ -61,6 +68,7 @@ export {
 	readCodingAgentPlanModeObservation,
 } from "../features/plan-mode/plan-mode-session-extension-contract.js";
 export {
+	CODING_AGENT_BRANCH_NAME_GENERATE,
 	CODING_AGENT_NEXT_PROMPT_SUGGESTIONS,
 	CODING_AGENT_SESSION_TITLE_GENERATE,
 	type CodingAgentSessionTitleRequest,

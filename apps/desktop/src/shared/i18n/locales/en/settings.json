@@ -131,13 +131,13 @@
       "note2Desc": "Anything with options becomes a numbered list — reply with the number or the wording."
     }
   },
-  "title": "Settings",
   "remote": {
     "title": "Remote access",
     "description": "Follow and continue this computer’s sessions on your phone, end-to-end encrypted.",
     "actionFailed": "That action failed. Try again.",
     "loadFailed": "Remote access status is temporarily unavailable. Try again shortly.",
     "connectionFailed": "Phone connections are temporarily unavailable. Try again shortly.",
+    "relayConflict": "Another Atrix on this computer, such as a development build, uses the same pairings, so phones keep switching between the two. Keep only one of them running.",
     "approvals": {
       "title": "Phones waiting for approval",
       "description": "Allow it only if the phone shows the same code.",
@@ -247,10 +247,8 @@
   "fullAccess": "Full access",
   "useSandbox": "Use sandbox",
   "systemNotifications": "System notifications",
-  "systemNotificationsDescription": "Controls system banners for agent events; security alerts such as phone connections keep their existing behavior",
   "notificationSystemTiming": "System notification timing",
   "notificationSound": "Notification sound",
-  "notificationSoundDescription": "Play a sound when tasks complete, fail, or require action",
   "notificationSoundTiming": "Sound timing",
   "notificationSoundVolume": "Sound volume",
   "notificationEvents": "Events",
@@ -288,8 +286,9 @@
   "exportDiagnosticsDescription": "Package recent logs, memory log buffer, and system info for troubleshooting",
   "export": "Export",
   "startAppGuide": "App setup guide",
-  "startAppGuideDescription": "Re-open the first-run setup flow (language & appearance, permissions, and more)",
   "startAppGuideAction": "Launch app setup guide",
+  "githubStar": "GitHub",
+  "githubStarAction": "Star on GitHub",
   "gotIt": "Got it",
   "closeDebugTitle": "Disable debug mode",
   "closeDebugMessage": "This will clear all debug data (request history). Continue?",
@@ -411,7 +410,10 @@
     "installed": "Installed",
     "enabled": "Enabled",
     "disabled": "Disabled",
-    "pluginCount": "{{count}} plugin(s) installed"
+    "pluginCount": "{{count}} plugin(s) installed",
+    "commandDisabledTitle": "Command disabled",
+    "commandDisabledMessage": "\"{{plugin}}\" tried to run {{file}}, but you turned it off in the plugin settings.",
+    "openSettings": "Open Settings"
   },
   "extensions": {
     "title": "More options",
@@ -447,6 +449,14 @@
           "title": "Image processing",
           "description": "Configure image normalization, safety limits, compression, and model request budgets."
         },
+        "retry": {
+          "title": "Automatic retry",
+          "description": "Automatically retry model requests that fail from rate limits, network drops, or server errors, with increasing delays."
+        },
+        "experimental": {
+          "title": "Experimental features",
+          "description": "Features that are still being tuned and may change or be removed in later versions."
+        },
         "tools": {
           "title": "Tool loading",
           "description": "Choose whether non-core tools are loaded on demand or sent in full with every request."
@@ -467,6 +477,16 @@
       "enabled": {
         "title": "Automatic compaction",
         "description": "Compact long conversations as they approach the model limit. Manual compaction remains available when this is off."
+      },
+      "maxRetries": {
+        "title": "Retry attempts",
+        "description": "Maximum automatic retries after a request fails. Choose Unlimited to keep retrying until it recovers or you stop it.",
+        "options": {
+          "3": "3 times",
+          "5": "5 times",
+          "10": "10 times",
+          "unlimited": "Unlimited"
+        }
       },
       "reserveTokens": {
         "title": "Remaining-space threshold (tokens)",
@@ -1015,6 +1035,10 @@
   "jsonErrorParse": "JSON parse error",
   "configFilePath": "Config file path",
   "noCustomModels": "No custom models",
+  "missingApiType": "Missing API type",
+  "providerConfigInvalid": "Invalid config",
+  "modelsConfigFileInvalidTitle": "Model config file could not be loaded",
+  "modelsConfigOtherInvalidTitle": "Some provider configurations are invalid and inactive",
   "modelsThinkingGlobal": "Global setting, applied to all sessions immediately. Automatically degrades when model does not support it.",
   "thinkingOff": "Off",
   "thinkingMinimal": "Minimal",
@@ -1167,9 +1191,7 @@
   "webTerminal": "Web Terminal",
   "themeTitle": "Theme",
   "settings": "Settings",
-  "sandboxDescription": "New session tool access scope; does not affect open sessions",
   "linkOpenTarget": "Open links in",
-  "linkOpenTargetDescription": "Where links in conversations open. Right-click a link or ⌘/Ctrl-click it to use the other option",
   "linkOpenTargetBuiltin": "Atrix browser",
   "linkOpenTargetSystem": "System browser",
   "sandboxTitle": "Default sandbox mode",
@@ -1194,6 +1216,9 @@
   "unarchive": "Unarchive",
   "deleteProject": "Delete",
   "archivedSelectAll": "Select all",
+  "archivedDeselectAll": "Deselect all",
+  "archivedSelectMode": "Select",
+  "archivedSelectDone": "Done",
   "archivedSelectProject": "Select {{name}}",
   "archivedSelectedCount": "{{count}} selected",
   "archivedClearSelection": "Clear selection",
@@ -1228,6 +1253,8 @@
   "uiThemeDefault": "Default theme",
   "uiThemeDefaultHint": "Use the standard desktop interface",
   "uiThemeUnavailable": "Coming soon",
+  "colorThemeDarkOnly": "Dark only",
+  "colorThemeLightOnly": "Light only",
   "colorThemes": {
     "mono": "Default",
     "default": "Classic",
@@ -1312,7 +1339,7 @@
   "ornamentNoneTitle": "None",
   "ornamentNoneHint": "Leave the spot empty for a cleaner page.",
   "ornamentViviTitle": "Vivi",
-"ornamentViviHint": "Atrix's stoat Vivi, lying on top of the composer with its paws and tail hanging over the edge.",
+  "ornamentViviHint": "Atrix's stoat Vivi, lying on top of the composer with its paws and tail hanging over the edge.",
   "ornamentMarioTitle": "Mario",
   "ornamentMarioHint": "A row of pixel blocks — bump the question block to pop a mushroom out of it.",
   "section_appearance-texture": "Texture",
@@ -1329,8 +1356,11 @@
   "textureDoodleHint": "The dense field of hairline icons from the chat page, all tinted by one shared color gradient.",
   "newSessionDecorTitle": "New session page decoration",
   "newSessionDecorHint": "New session page only: the ornament sits above the composer; the texture is the page backdrop.",
+  "githubStarPrompt": "Show GitHub star prompt",
+  "githubStarPromptHint": "The “Star on GitHub” link at the end of the new session greeting",
   "section_appearance-chat-background": "Chat appearance",
   "chatAppearanceBackground": "Chat background",
+  "chatAppearancePreview": "Preview",
   "userBubbleShape": "Bubble shape",
   "userBubbleColor": "Bubble color",
   "userBubbleColorCustom": "Custom",
@@ -1363,6 +1393,11 @@
   "chatBackgroundDoodleTitle": "Doodle",
   "chatBackgroundDoodleHint": "Thin-line icons tiled edge to edge, washed in a single colorful gradient.",
   "section_appearance-app-icon": "App Icon",
+  "colorThemePicker": {
+    "description": "Click a theme to use it.",
+    "viewMore": "View more",
+    "close": "Close"
+  },
   "appIconPicker": {
     "close": "Close",
     "description": "Drag to browse, click an icon to switch to it."
@@ -1380,7 +1415,7 @@
   "appIcon_light": "Light",
   "appIcon_dark": "Dark",
   "appIcon_binary": "Binary",
-  "appIcon_ermine": "Snow",
+  "appIcon_ermine": "Ermine",
   "appIcon_router": "Corgi",
   "appIcon_researcher": "Owl",
   "appIcon_architect": "Fox",
@@ -1406,8 +1441,13 @@
   "defaultModelSection": {
     "description": "Used by new chats and scheduled tasks when no model is chosen.",
     "rowTitle": "Default model",
-    "rowDescription": "Applies when no model is chosen; a model picked in the input bar takes priority.",
-    "unset": "Not set"
+    "rowDescription": "Set a model for new chats or follow the current chat. You can still pick a different model in the composer.",
+    "unset": "Not set",
+    "noModels": "Add or enable a model to choose a default.",
+    "followSession": "Follow current chat",
+    "followingModel": "Following the chat model ({{model}})",
+    "fallback": "{{unavailable}} is no longer available. New chats will use {{model}}.",
+    "noFallback": "{{unavailable}} is no longer available. Add or enable a model to continue."
   },
   "section_models-thinking": "Thinking Mode",
   "section_models-transport": "OpenAI Responses transport",
@@ -1424,6 +1464,7 @@
   "section_environment-mirrors": "Mirrors",
   "section_storage-overview": "Overview",
   "section_storage-clean": "Clean up",
+  "section_storage-worktree-cleanup": "Clean up worktrees automatically",
   "section_storage-largest": "Largest chats and projects",
   "section_permissions-system": "System Permissions",
   "section_imbridge-basics": "Basics",
@@ -1435,9 +1476,10 @@
   "section_appshot-gesture": "Trigger Shortcut",
   "section_appshot-permissions": "Permissions",
   "section_archived-list": "Archived List",
+  "section_agent-enhancements": "Enhancements",
   "section_agent-personalization": "Personalization",
   "section_agent-images": "Images",
-  "section_agent-experimental": "Experimental",
+  "section_experimental-features": "Experimental features",
   "section_agent-runtime": "Runtime",
   "section_knowledge-processing": "Background Processing",
   "section_knowledge-actions": "Manual Actions",
@@ -1600,7 +1642,8 @@
     "groups": {
       "conversations": "Chats",
       "projects": "Projects",
-      "knowledge": "Knowledge bases"
+      "knowledge": "Knowledge bases",
+      "worktrees": "Worktrees"
     },
     "owner": {
       "conversations": "Chat",
@@ -1626,6 +1669,11 @@
         "title": "Turn review snapshots",
         "description": "Snapshots kept for non-Git projects (such as SVN) so each turn can be reviewed and reverted. After cleaning, the last turn can no longer be reverted; the next turn records again.",
         "confirm": "This deletes turn review snapshots for {{count}} projects, {{size}} in total. The last turn in those projects can no longer be reverted. Project files are not affected."
+      },
+      "worktrees": {
+        "title": "Unneeded worktrees",
+        "description": "Worktrees whose changes are all in the project directory, or that have none, plus leftover folders Git no longer knows. Worktrees that still hold changes are kept for you to decide.",
+        "confirm": "This deletes {{count}} unneeded worktrees, {{size}} in total, along with the chats run in them. Their changes are all in the project directory, or they had none; branches are kept or deleted by the usual rules."
       }
     },
     "assistTitle": "Clean up with Atrix",
@@ -1633,7 +1681,19 @@
     "assistAction": "Start chat",
     "assistNoModel": "Set up a model first so Atrix can help you clean up.",
     "assistSetupModel": "Set up a model",
-    "assistMessage": "@skill:vetta-storage-cleanup Check how much space Atrix is using and list what can be cleaned up"
+    "assistMessage": "@skill:vetta-storage-cleanup Check how much space Atrix is using and list what can be cleaned up",
+    "worktreeCleanup": {
+      "description": "Worktrees Atrix creates add up on disk. Each is saved as a snapshot before removal, and the sessions that ran in it are kept, so opening one brings it back. Worktrees with a running or pinned session are never cleaned up.",
+      "maxKept": "Keep at most, per repository",
+      "maxKeptDescription": "Beyond that, the least recently used are removed first.",
+      "idleDays": "Remove after being idle for",
+      "idleDaysDescription": "Measured from the last message of a session in it, or the last git activity.",
+      "unlimited": "No limit",
+      "never": "Never",
+      "count": "{{count}}",
+      "days": "{{count}} days",
+      "saveFailed": "Couldn't save the cleanup settings"
+    }
   },
   "aiAssist": {
     "cta": "Let Atrix configure for you",
@@ -1855,7 +1915,6 @@
   "kbParallelDesc": "Number of concurrent AI sessions for processing. Higher is faster but uses more model quota.",
   "kbParallelN": "{{n}} sessions",
   "kbModel": "Processing model",
-  "kbModelDesc": "Model used for processing materials",
   "kbSelectModel": "Select model (required)",
   "kbCloudOnly": "Cloud",
   "kbTestConnect": "Test connection",
@@ -1867,10 +1926,8 @@
   "kbRetryFailedDesc": "Files that fail repeatedly stop retrying. Click to clear the pause and retry now.",
   "kbRetryFailedBtn": "Retry Failed",
   "kbRecords": "Processing Records",
-  "kbRecordsDesc": "View what AI processed each time.",
   "kbViewRecords": "View Records",
   "kbClearWiki": "Clear Wiki",
-  "kbClearWikiDesc": "Delete processed wiki notes and records (originals are kept). Everything is reprocessed next time.",
   "kbClearWikiBtn": "Clear Wiki",
   "kbClearWikiTitle": "Clear Wiki",
   "kbClearWikiMsg": "This will delete all wiki notes and processing records. Original materials are preserved. Next processing will re-process everything, which may use more model quota. Continue?",
@@ -2180,11 +2237,8 @@
   "importToNew": "Import to new settings",
   "skip": "Skip",
   "enableImBridge": "Enable IM Bridge",
-  "enableImBridgeDesc": "Runs with Atrix; stops receiving messages once Atrix fully exits.",
   "dialogModel": "Chat Model",
-  "dialogModelDesc": "Model used for IM bridge replies. Falls back to the global default.",
   "imbAutomationDeliveryChat": "Automation results",
-  "imbAutomationDeliveryChatDesc": "Automations with Send via Claw turned on post their results here. The first private chat with the bot is picked automatically; to use another chat, including a group, send /notify there.",
   "imbAutomationDeliveryChatFirstPrivate": "First private chat",
   "imbAutomationDeliveryChatChosen": "Chat chosen with /notify",
   "imbAutomationDeliveryChatClear": "Clear",
@@ -2265,6 +2319,54 @@
   "feishuUnbindApp": "Unbind app",
   "feishuQrExpired": "The QR code expired — scan again",
   "pleaseBindFeishu": "Set up the Feishu bot by QR first",
+  "experimentalCodemode": {
+    "title": "Codemode",
+    "badge": "Experimental",
+    "intro": "With Codemode the model can write a small JavaScript script that calls several tools inside a sandbox. Only the script's result comes back into the conversation.",
+    "benefitsTitle": "Benefits",
+    "benefits": {
+      "roundTrips": "Fewer model round trips, so tasks finish sooner",
+      "context": "Intermediate tool output stays out of the context, so long tasks use fewer tokens",
+      "parallel": "Loops and parallel calls run in a single step"
+    },
+    "costTitle": "Cost",
+    "costs": {
+      "quality": "The model must write correct JavaScript, and weaker models produce more failing scripts",
+      "experimental": "Experimental: behaviour may change between versions"
+    },
+    "levelsLabel": "Level",
+    "levels": {
+      "off": {
+        "label": "Off",
+        "description": "Codemode is not offered. The model does everything by calling tools one at a time."
+      },
+      "auto": {
+        "label": "Auto",
+        "description": "Codemode is offered and the model decides when to use it, mostly still calling tools one by one. Fits most models."
+      },
+      "prefer": {
+        "label": "Prefer",
+        "description": "The model is told to script multi-step work, which saves the most context. Suits strong coding models; weaker ones fail more."
+      }
+    },
+    "footnote": "Takes effect from the next turn. Switching level rebuilds the prompt cache once, then it hits again.",
+    "close": "Close"
+  },
+  "tabAbout": "About Atrix",
+  "section_about-version": "Version",
+  "section_about-community": "Community & links",
+  "aboutVersion": "Version {{version}}",
+  "aboutDiscord": "Discord community",
+  "aboutDiscordAction": "Join",
+  "aboutX": "Atrix",
+  "aboutXAction": "Follow",
+  "aboutWebsite": "Atrix website",
+  "aboutWebsiteAction": "Visit",
+  "aboutContributors": "Atrix contributors",
+  "aboutContributorsAction": "View",
+  "aboutEmail": "Atrix support",
+  "aboutEmailAction": "Send email",
+  "tabExperimental": "Experimental",
   "tabSshHosts": "SSH hosts",
   "section_ssh-hosts-list": "Host list",
   "sshHostsDescription": "Register remote machines that host projects. The agent's commands and file edits run there.",
@@ -2276,6 +2378,48 @@
   "sshRemove": "Delete host",
   "sshRemoveTitle": "Delete this host?",
   "sshRemoveConfirm": "“{{name}}” will be removed from the list. Files on the remote machine are untouched. If projects still live on this host, remove those projects first.",
+  "sshKindSsh": "SSH host",
+  "sshKindWsl": "Local WSL",
+  "sshFieldDistro": "Distribution",
+  "sshFieldDistroHint": "The name shown by wsl -l -q, for example Ubuntu or Ubuntu-22.04.",
+  "shellTitle": "Command shell",
+  "shellDescription": "Used for the agent's commands and the built-in terminal.",
+  "shellAuto": "Automatic",
+  "shellChange": "Change",
+  "shellChooseTitle": "Choose a command shell",
+  "shellEmpty": "No usable shell was detected.",
+  "shellCustomPath": "Custom path",
+  "shellCustomPathHint": "The path must exist; otherwise command execution fails instead of silently switching shells.",
+  "shellSave": "Use",
+  "shellRefresh": "Detect again",
+  "shellPlatform": {
+    "mac": {
+      "autoHint": "The agent uses the system bash; the terminal uses your login shell (usually zsh).",
+      "chooseDescription": "Both the agent's commands and the built-in terminal use the shell you pick here. Automatic suits most people; pick one when commands need zsh syntax or environment variables from your login profile.",
+      "customPathPlaceholder": "/opt/homebrew/bin/bash"
+    },
+    "linux": {
+      "autoHint": "The agent uses the system bash; the terminal uses your login shell.",
+      "chooseDescription": "Both the agent's commands and the built-in terminal use the shell you pick here. Automatic suits most people; pick one when commands need zsh syntax or environment variables from your login profile.",
+      "customPathPlaceholder": "/usr/bin/zsh"
+    },
+    "windows": {
+      "autoHint": "PowerShell 7 first, then Windows PowerShell, then cmd.",
+      "chooseDescription": "Both the agent's commands and the built-in terminal use the shell you pick here. Automatic suits most people; pick Git Bash if you want bash syntax.",
+      "customPathPlaceholder": "C:\\Program Files\\Git\\bin\\bash.exe"
+    }
+  },
+  "shellHint": {
+    "zsh": "The agent's commands use zsh syntax and read ~/.zprofile, not ~/.zshrc.",
+    "bash": "The agent's commands use bash syntax and read your login profile (such as ~/.bash_profile), not ~/.bashrc directly.",
+    "windowsPosix": "Commands use bash syntax, so && and $VAR work."
+  },
+  "wslDistroLabel": "Distribution",
+  "wslDistroPlaceholder": "Ubuntu",
+  "wslDistroHint": "Pick from the distributions installed on this machine.",
+  "wslDistroShowInternal": "Show distributions created by container runtimes",
+  "wslDistroNone": "No WSL distribution is installed on this machine.",
+  "wslDistroRefresh": "Refresh list",
   "sshFieldLabel": "Display name",
   "sshFieldHost": "Host",
   "sshFieldHostHint": "IP, domain, or an alias from ~/.ssh/config.",
@@ -2286,6 +2430,18 @@
   "sshFieldPort": "Port",
   "sshFieldIdentityFile": "Private key",
   "sshFieldIdentityFileHint": "Leave empty to use ssh-agent and OpenSSH's default identities.",
+  "sshIdentityFileDialogTitle": "Choose Private Key",
+  "sshIdentityFilePick": "Choose File",
+  "sshIdentityFileFilterPrivateKey": "Private Key Files",
+  "sshIdentityFileFilterAll": "All Files",
+  "sshIdentityFileChecking": "Checking private key…",
+  "sshIdentityFileOk": "Using {{path}}",
+  "sshIdentityFileWarningPermissions": "This key's permissions are too open — other users can read it; OpenSSH may refuse it. Run chmod 600.",
+  "sshIdentityFileErrorEmpty": "Enter a private key path, or leave it empty to use the default identities.",
+  "sshIdentityFileErrorInvalid": "This private key path is invalid.",
+  "sshIdentityFileErrorNotFound": "Private key file not found.",
+  "sshIdentityFileErrorNotAFile": "That path is not a file.",
+  "sshIdentityFileErrorUnreadable": "Cannot read this private key file.",
   "sshAuthKey": "Private key",
   "sshAuthPassword": "Password",
   "sshFieldPassword": "Login password",
@@ -2313,6 +2469,11 @@
   "sshPromptReject": "Cancel connection",
   "section_remote-devices": "Paired phones",
   "section_remote-cloud": "Away from home",
+  "navGroupApp": "App",
+  "navGroupAgent": "Agent",
+  "navGroupConnection": "Connections",
+  "navGroupData": "Data & system",
+  "navSearch": "Search",
   "tabUsage": "Usage",
   "section_usage-overview": "Overview",
   "section_usage-trend": "Usage trend",
@@ -2424,7 +2585,7 @@
       "modelCount_other": "{{count}} models",
       "modelList": "Models",
       "issued": "Issued",
-      "footer": "ATRIX · TOKEN PASS",
+      "footer": "VETTA · TOKEN PASS",
       "date": "DATE",
       "total": "TOTAL",
       "today": "TODAY",

@@ -12,6 +12,7 @@ import {
 	sessionDisplayLabel,
 } from "@shared/store/atoms";
 import { pendingInteractionPathsAtom } from "@shared/store/pending-interactions-atoms";
+import { isWorktreeRunCwd } from "@shared/store/project-atoms";
 import { isSshProjectUri } from "@vetta/ssh-transport/project-uri";
 import { DEFAULT_VISIBLE_SESSIONS } from "@vetta-org/theme-ui/project/types";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -32,6 +33,13 @@ import {
 import { buildSidebarSessionOrdering } from "../services/sidebar-session-order";
 import { reuseUnchangedSessionViews } from "./stableSessionViews";
 import { useSidebarSessionOrder } from "./useSidebarSessionOrder";
+
+/** worktree 会话（ADR-0172）行首的分支图标。 */
+export const WORKTREE_SESSION_ICON = "icon-[mdi--source-branch]";
+
+function isWorktreeSession(session: SidebarConversationInfo, projectCwd: string): boolean {
+	return session.kind === "conversation" && !!session.cwd && isWorktreeRunCwd(session.cwd, projectCwd);
+}
 
 export interface ProjectGroupSessionView extends AutomationGroupRowFields {
 	key: string;
@@ -205,7 +213,8 @@ export function useProjectGroupModel({
 				running: isRunning,
 				waiting: isWaiting,
 				scheduled: isSchedule,
-				iconClassName: identity.iconClassName,
+				iconClassName:
+					identity.iconClassName ?? (isWorktreeSession(session, project.cwd) ? WORKTREE_SESSION_ICON : undefined),
 				trailingAvatarUrls: identity.trailingAvatarUrls,
 				titleExtra: identity.titleExtra,
 				session,
@@ -233,6 +242,7 @@ export function useProjectGroupModel({
 		scheduledSessionPaths,
 		t,
 		ordering.visible,
+		project.cwd,
 	]);
 
 	// per-row 回调必须引用稳定，否则行组件的 memo 永远命中不了。

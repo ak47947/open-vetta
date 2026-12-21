@@ -4,6 +4,7 @@ export * from "./context-composition/index.js";
 export type {
 	AssistantSessionEvent,
 	AssistantTurnTiming,
+	ConversationContextAppendedEvent,
 	ConversationMessageAppendedEvent,
 	ConversationTurnEvent,
 	ErrorEvent,
@@ -166,6 +167,7 @@ export type {
 	RuntimePromptAdapter,
 	RuntimePromptResult,
 	RuntimeQueueSidecarStore,
+	RuntimeRecalledQueuedMessage,
 	RuntimeResourceContext,
 	RuntimeResources,
 	RuntimeRetiredSessionCleanupOptions,
