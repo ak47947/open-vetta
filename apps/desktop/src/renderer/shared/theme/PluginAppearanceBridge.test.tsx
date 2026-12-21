@@ -121,17 +121,17 @@ describe("plugin color themes", () => {
 
 	it("停用插件回落默认主题，跨重启后重新启用会恢复原来的选择", async () => {
 		const session = await launch();
-		const defaultBackground = background();
 		fireEvent.click(screen.getByRole("button", { name: "Nord" }));
 
 		await changePlugins([themePack({ enabled: false })]);
-		expect(background()).toBe(defaultBackground);
+		// 只有深色的 Nord 把默认的浅色模式切到了深色，回落默认主题后仍在深色下显示。
+		expect(background()).toBe("#0f0f0f");
 		expect(screen.getByRole("status").textContent).toBe("mono|dark");
 		expect(screen.queryByRole("button", { name: "Nord" })).toBeNull();
 		session.close();
 
 		const restarted = await launch();
-		expect(restarted.beforePluginsLoad).toBe(defaultBackground);
+		expect(restarted.beforePluginsLoad).toBe("#0f0f0f");
 		await changePlugins([themePack()]);
 		expect(background()).toBe("#2e3440");
 		expect(screen.getByRole("status").textContent).toBe("theme-pack/nord|dark");

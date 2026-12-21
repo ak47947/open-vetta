@@ -135,11 +135,11 @@ describe("插件随包的背景与装饰件", () => {
 		await launch();
 		await pickEverything();
 
-		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-dark.svg");
+		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-light.svg");
 		expect(backgroundOf("new session")?.backgroundRepeat).toBe("repeat");
-		expect(backgroundOf("chat")?.backgroundImage).toContain("fjord-dark.svg");
+		expect(backgroundOf("chat")?.backgroundImage).toContain("fjord-light.svg");
 		expect(backgroundOf("chat")?.backgroundSize).toBe("cover");
-		expect(within(page("new session")).getByTestId("plugin-ornament").getAttribute("src")).toContain("pine-dark.svg");
+		expect(within(page("new session")).getByTestId("plugin-ornament").getAttribute("src")).toContain("pine-light.svg");
 		expect(hasDefaultDoodle("new session")).toBe(false);
 		expect(hasDefaultDoodle("chat")).toBe(false);
 	});
@@ -165,8 +165,8 @@ describe("插件随包的背景与装饰件", () => {
 		expect(hasDefaultDoodle("chat")).toBe(false);
 
 		await act(async () => arrive([decorPack()]));
-		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-dark.svg");
-		expect(backgroundOf("chat")?.backgroundImage).toContain("fjord-dark.svg");
+		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-light.svg");
+		expect(backgroundOf("chat")?.backgroundImage).toContain("fjord-light.svg");
 	});
 
 	it("停用插件时回落默认，重新启用后恢复原来的选择", async () => {
@@ -180,7 +180,7 @@ describe("插件随包的背景与装饰件", () => {
 		expect(screen.getByRole("button", { name: "section_appearance-texture" }).textContent).toBe("textureDoodleTitle");
 
 		await changePlugins([decorPack()]);
-		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-dark.svg");
+		expect(backgroundOf("new session")?.backgroundImage).toContain("snow-light.svg");
 		expect(screen.getByTestId("plugin-ornament")).toBeTruthy();
 	});
 
